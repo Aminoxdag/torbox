@@ -1,5 +1,5 @@
 {
-  "background_color": "#040406",
+  "background_color": "#12120f",
   "display": "standalone",
   "icons": [
     {
@@ -13,5 +13,5 @@
   "scope": "./",
   "short_name": "TorBox",
   "start_url": "./",
-  "theme_color": "#040406"
+  "theme_color": "#12120f"
 }
