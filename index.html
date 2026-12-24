@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b0b0f">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src https: blob:; connect-src https://api.torbox.app; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <title>مكتبة TorBox الخاصة</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="shell">
+    <section id="authView" class="auth-card" aria-labelledby="authTitle">
+      <div class="brand-mark" aria-hidden="true">▶</div>
+      <h1 id="authTitle">مكتبة TorBox</h1>
+      <p class="muted">موقعك الخاص لأفلامك المحمّلة. المفتاح يبقى مشفّرًا في هذا الجهاز، ولا يُحفظ في GitHub.</p>
+
+      <form id="setupForm" class="form" hidden>
+        <label>
+          مفتاح TorBox API
+          <input id="apiKeyInput" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="الصق المفتاح هنا مرة واحدة" required>
+        </label>
+        <label>
+          كلمة مرور الموقع
+          <input id="setupPassword" type="password" autocomplete="new-password" minlength="8" placeholder="8 أحرف أو أكثر" required>
+        </label>
+        <label>
+          تأكيد كلمة المرور
+          <input id="setupPassword2" type="password" autocomplete="new-password" minlength="8" required>
+        </label>
+        <button class="primary big" type="submit">حفظ مشفّر وفتح مكتبتي</button>
+        <p class="hint">انسخ المفتاح من إعدادات TorBox. لا ترسله لأحد، ولا تضعه في أي مستودع.</p>
+      </form>
+
+      <form id="unlockForm" class="form" hidden>
+        <label>
+          كلمة مرور الموقع
+          <input id="unlockPassword" type="password" autocomplete="current-password" placeholder="كلمة المرور التي اخترتها" required>
+        </label>
+        <button class="primary big" type="submit">فتح المكتبة</button>
+        <button id="forgetFromAuth" class="ghost danger" type="button">نسيت كلمة المرور؟ احذف المفتاح من هذا الجهاز</button>
+      </form>
+
+      <button id="demoButton" class="ghost" type="button" hidden>فتح نسخة تجريبية محلية</button>
+      <p id="authError" class="error" role="alert"></p>
+    </section>
+
+    <section id="appView" hidden>
+      <header class="topbar">
+        <div>
+          <h1>مكتبة TorBox</h1>
+          <p id="stats" class="muted small">جارٍ التحميل…</p>
+        </div>
+        <div class="top-actions">
+          <button id="refreshButton" class="icon-button" type="button" aria-label="تحديث المكتبة" title="تحديث">↻</button>
+          <button id="lockButton" class="icon-button" type="button" aria-label="قفل الموقع" title="قفل">🔒</button>
+        </div>
+      </header>
+
+      <div class="toolbar">
+        <input id="searchInput" type="search" placeholder="ابحث في أفلامك…" autocomplete="off">
+        <select id="sortSelect" aria-label="الترتيب">
+          <option value="newest">الأحدث</option>
+          <option value="size">الأكبر حجمًا</option>
+          <option value="name">الاسم</option>
+        </select>
+      </div>
+
+      <nav id="filterChips" class="chips" aria-label="تصفية المكتبة">
+        <button type="button" data-filter="all" class="chip active">الكل</button>
+        <button type="button" data-filter="ready" class="chip">جاهز للتشغيل</button>
+        <button type="button" data-filter="downloading" class="chip">قيد التحميل</button>
+        <button type="button" data-filter="torrent" class="chip">تورنت</button>
+        <button type="button" data-filter="webdl" class="chip">روابط ويب</button>
+        <button type="button" data-filter="airlocked" class="chip">AirLock</button>
+      </nav>
+
+      <button id="toggleAdd" class="primary add-toggle" type="button">＋ إضافة Magnet أو رابط</button>
+      <form id="addForm" class="add-panel" hidden>
+        <label>
+          Magnet أو رابط تحميل مدعوم
+          <textarea id="addInput" rows="3" placeholder="magnet:?xt=… أو https://…" required></textarea>
+        </label>
+        <label class="check-row">
+          <input id="queueInput" type="checkbox">
+          ضعه في الانتظار بدل بدئه فورًا
+        </label>
+        <button class="primary" type="submit">إضافة إلى TorBox</button>
+      </form>
+
+      <p id="appError" class="error" role="alert"></p>
+      <div id="loading" class="loading" hidden>جارٍ جلب مكتبتك من TorBox…</div>
+      <div id="emptyState" class="empty" hidden></div>
+      <section id="library" class="library" aria-live="polite"></section>
+
+      <details class="settings">
+        <summary>الأمان والإعدادات</summary>
+        <p>المفتاح مشفّر في هذا المتصفح فقط. القفل يمسحه من ذاكرة الصفحة، وحذفه من الجهاز يعني أنك ستلصقه من جديد.</p>
+        <button id="forgetButton" class="ghost danger" type="button">حذف المفتاح من هذا الجهاز</button>
+      </details>
+    </section>
+  </main>
+
+  <div id="playerOverlay" class="player-overlay" hidden>
+    <div class="player-box">
+      <div class="player-head">
+        <h2 id="playerTitle"></h2>
+        <button id="closePlayer" class="icon-button" type="button" aria-label="إغلاق المشغّل">✕</button>
+      </div>
+      <video id="videoPlayer" controls playsinline preload="metadata"></video>
+      <p id="playerError" class="error" role="alert"></p>
+      <button id="externalPlayer" class="ghost" type="button">فتح في مشغّل خارجي</button>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+  <script src="app.js" defer></script>
+</body>
+</html>
