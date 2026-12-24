@@ -450,6 +450,8 @@ function refreshAuthForms() {
   const hasVault = Boolean(localStorage.getItem(VAULT_KEY));
   els.setupForm.hidden = hasVault;
   els.unlockForm.hidden = !hasVault;
+  els.setupForm.classList.toggle("is-hidden", hasVault);
+  els.unlockForm.classList.toggle("is-hidden", !hasVault);
 }
 function resetLockTimer() {
   clearTimeout(lockTimer);
