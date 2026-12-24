@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#040406"><meta name="referrer" content="no-referrer"><meta name="apple-mobile-web-app-capable" content="yes"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-cZ2Ruu3ngjzxjXulKAfgPgRt+HddYWexsEvclWSrqU8='; style-src 'sha256-ISIGJLxfexLN3sSJtN9/uDNmy+MhLJW2v/N2hEwo7bQ='; img-src data:; media-src https: blob:; connect-src https://torbox-api.aminox-dag.workers.dev; manifest-src 'self'; base-uri 'none'; form-action 'none'"><title>مكتبة TorBox</title><link rel="manifest" href="manifest.json"><link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20512%20512%22%3E%3Crect%20width%3D%22512%22%20height%3D%22512%22%20rx%3D%22110%22%20fill%3D%22%23d7ff5f%22/%3E%3Cpath%20d%3D%22M190%20140v232l200-116z%22%20fill%3D%22%231d1400%22/%3E%3C/svg%3E"><style>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#040406"><meta name="referrer" content="no-referrer"><meta name="apple-mobile-web-app-capable" content="yes"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-p/jiykoyClc0XYvJ03v5zWp0w5lvDngmcHK0mx6ggUg='; style-src 'sha256-JVBp4mPoAr7pVe639t6GOL6thzREKKe1akClNpN5pr0='; img-src data:; media-src https: blob:; connect-src https://torbox-api.aminox-dag.workers.dev; manifest-src 'self'; base-uri 'none'; form-action 'none'"><title>مكتبة TorBox</title><link rel="manifest" href="manifest.json"><link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20512%20512%22%3E%3Crect%20width%3D%22512%22%20height%3D%22512%22%20rx%3D%22110%22%20fill%3D%22%23d7ff5f%22/%3E%3Cpath%20d%3D%22M190%20140v232l200-116z%22%20fill%3D%22%231d1400%22/%3E%3C/svg%3E"><style>
 :root{color-scheme:dark;--bg:#040406;--s:#0e0e14;--s2:#1a1a24;--t:#f2f2f7;--m:#8b8b9e;--a:#d7ff5f;--ink:#111500;--bad:#ff7a8a;--line:#ffffff14;--h:265}
 @property --h{syntax:'<number>';inherits:true;initial-value:265}
 *{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
@@ -48,7 +48,7 @@ article .poster{width:100%}
 .poster small{color:#ffffffb0;margin-top:4px}
 article .poster:hover{transform:translateY(-6px);box-shadow:0 18px 40px -14px hsl(var(--h) 90% 55%/.8)}
 .ring{position:absolute;top:30%;left:50%;translate:-50%;width:64px;height:64px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(#0b0b12 56%,transparent 58%),conic-gradient(var(--a) var(--p),#ffffff22 0)}
-.lock{position:absolute;top:8px;inset-inline-end:8px;padding:6px 10px;background:#0009;font-size:12px}
+.lock{position:absolute;top:8px;inset-inline-end:8px;padding:6px 10px;background:#000c;font-size:12px;font-weight:800;white-space:nowrap}.lock[aria-pressed=false]{background:#000b;color:#fff}.lock[aria-pressed=true]{box-shadow:0 0 0 2px #d7ff5f55}article.airlocked .poster{border:2px solid var(--a);box-shadow:0 0 0 3px #d7ff5f29,0 12px 28px #0008}.air-badge{position:absolute;top:8px;inset-inline-start:8px;z-index:1;background:var(--a);color:var(--ink);border-radius:99px;padding:5px 10px;font-size:12px;font-weight:900;line-height:1.4}
 .lock[aria-pressed=true]{background:var(--a);color:var(--ink)}
 .note{text-align:center;color:var(--m);padding:56px 16px;grid-column:1/-1}
 .sk{aspect-ratio:2/3;border-radius:24px;background:var(--s);animation:p 1s infinite alternate}@keyframes p{to{opacity:.35}}
@@ -125,7 +125,8 @@ function parse(n){const q=/2160p|\b4k\b/i.test(n)?"4K":/1080p/i.test(n)?"1080p":
  return{t:t||n,sub:[y,q].filter(Boolean).join("  ")}}
 function poster(x){
  const n=x.name||"بدون اسم",p=parse(n),ok=ready(x);
- const b=el("button",{type:"button",className:"poster",disabled:!ok,ariaLabel:"تشغيل "+n},el("b",{textContent:p.t,dir:"auto"}),el("small",{textContent:p.sub,dir:"ltr"}));
+ const b=el("button",{type:"button",className:"poster",disabled:!ok,ariaLabel:"تشغيل "+n+(x.airlocked?" — AirLock مفعّل":"")},el("b",{textContent:p.t,dir:"auto"}),el("small",{textContent:p.sub,dir:"ltr"}));
+ if(x.airlocked)b.append(el("span",{className:"air-badge",textContent:"AirLock"}));
  b.dataset.l=[...p.t][0]||"";b.style.setProperty("--h",hue(n));
  if(!ok){const r=el("span",{className:"ring",textContent:pct(x)+"%"});r.style.setProperty("--p",pct(x)+"%");b.append(r)}
  return b}
@@ -158,11 +159,11 @@ function render(){
  flow(!q&&filter==="all")}
 function card(x){
  const b=poster(x);b.onclick=()=>open(x);
- const lock=el("button",{type:"button",className:"lock",textContent:"🔒",title:"AirLock",ariaLabel:"AirLock",ariaPressed:String(!!x.airlocked),onclick:async()=>{
+ const lock=el("button",{type:"button",className:"lock",textContent:x.airlocked?"🔒 AirLock":"＋ AirLock",title:x.airlocked?"AirLock مفعّل":"تفعيل AirLock",ariaLabel:x.airlocked?"إلغاء AirLock":"تفعيل AirLock",ariaPressed:String(!!x.airlocked),onclick:async()=>{
   lock.disabled=true;const v=!x.airlocked,t=x.kind==="torrents";
   try{if(!demo)await api(t?"/torrents/edittorrent":"/webdl/editwebdownload",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({[t?"torrent_id":"webdl_id"]:x.id,airlocked:v})});x.airlocked=v;toast(v?"تم تفعيل AirLock":"تم إلغاء AirLock");render()}
   catch(e){toast(e.message);lock.disabled=false}}});
- return el("article",{},b,el("div",{className:"meta"},el("span",{textContent:ready(x)?"جاهز":"قيد التحميل"}),el("span",{textContent:size(x.size),dir:"ltr"})),lock);
+ return el("article",{className:x.airlocked?"airlocked":""},b,el("div",{className:"meta"},el("span",{textContent:ready(x)?"جاهز":"قيد التحميل"}),el("span",{textContent:size(x.size),dir:"ltr"})),lock);
 }
 function open(x,fid){
  const f=videos(x);if(!f.length)return toast("لا يوجد ملف فيديو في هذا العنصر");
