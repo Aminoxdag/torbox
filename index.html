@@ -1,122 +1,228 @@
 <!doctype html>
-<html lang="ar" dir="rtl">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#0b0b0f">
-  <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src https: blob:; connect-src https://torbox-api.aminox-dag.workers.dev; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
-  <title>مكتبة TorBox الخاصة</title>
-  <link rel="manifest" href="manifest.json">
-  <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css?v=3">
-</head>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#040406"><meta name="referrer" content="no-referrer"><meta name="apple-mobile-web-app-capable" content="yes"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-BBdvhLBIo49nS+HN6cjmnUU8isZdQWie/TAcuTw6Ww8='; style-src 'sha256-fpubmsMGj7kWsiglkwDc0u7R2J7NykisNdfuRiCad4A='; img-src data:; media-src https: blob:; connect-src https://torbox-api.aminox-dag.workers.dev; manifest-src 'self'; base-uri 'none'; form-action 'none'"><title>مكتبة TorBox</title><link rel="manifest" href="manifest.json"><link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20512%20512%22%3E%3Crect%20width%3D%22512%22%20height%3D%22512%22%20rx%3D%22110%22%20fill%3D%22%23d7ff5f%22/%3E%3Cpath%20d%3D%22M190%20140v232l200-116z%22%20fill%3D%22%231d1400%22/%3E%3C/svg%3E"><style>
+:root{color-scheme:dark;--bg:#040406;--s:#0e0e14;--s2:#1a1a24;--t:#f2f2f7;--m:#8b8b9e;--a:#d7ff5f;--ink:#111500;--bad:#ff7a8a;--line:#ffffff14;--h:265}
+@property --h{syntax:'<number>';inherits:true;initial-value:265}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+:root{transition:--h .7s}
+body{background:var(--bg);color:var(--t);font:15px/1.6 system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;min-height:100dvh;overflow-x:hidden}
+body::before{content:"";position:fixed;inset:-20% -20% 40%;z-index:-1;background:radial-gradient(40% 50% at 35% 40%,hsl(var(--h) 90% 45%/.34),transparent 70%),radial-gradient(35% 45% at 70% 30%,hsl(calc(var(--h) + 80) 90% 45%/.22),transparent 70%);animation:drift 14s ease-in-out infinite alternate}
+@keyframes drift{to{transform:translate(6%,5%) scale(1.12)}}
+button,input,select,textarea{font:inherit;color:inherit}
+button,select,summary{cursor:pointer}
+button{border:0;background:var(--s2);border-radius:99px;padding:11px 18px;font-weight:700;transition:transform .2s,filter .2s,background .2s}
+button:hover{filter:brightness(1.15)}button:active{transform:scale(.94)}button:disabled{cursor:not-allowed;opacity:.6}
+:focus-visible{outline:2px solid var(--a);outline-offset:3px}
+.pri{background:var(--a);color:var(--ink)}.bad{color:var(--bad);background:none}
+input,select,textarea{width:100%;background:#ffffff0a;border:1px solid var(--line);border-radius:18px;padding:12px 16px;font-size:16px}
+option{background:var(--s)}
+label{display:grid;gap:6px;font-weight:700}form{display:grid;gap:14px}
+.wrap{max-width:1100px;margin:auto;padding:env(safe-area-inset-top) 14px calc(120px + env(safe-area-inset-bottom))}
+#auth{max-width:420px;margin:8vh auto 0;padding:28px 22px;background:#ffffff08;border:1px solid var(--line);border-radius:36px;backdrop-filter:blur(30px)}
+.logo{width:64px;height:64px;margin-bottom:20px;filter:drop-shadow(0 0 28px #d7ff5f66)}
+h1{font-size:clamp(34px,10vw,54px);line-height:1.2;font-weight:900}
+#auth p{color:var(--m);margin:8px 0 26px}
+#authErr{color:var(--bad)!important;margin-top:14px!important}
+#demo{width:100%;margin-top:12px}
+header{display:flex;justify-content:space-between;align-items:center;padding:18px 4px 4px}
+header h1{font-size:22px}header p,.meta{color:var(--m);font-size:13px}
+#flow{display:flex;gap:6px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;padding:22px calc(50% - 108px) 18px}
+#flow .poster{flex:0 0 216px;scroll-snap-align:center;box-shadow:0 30px 60px -20px hsl(var(--h) 90% 50%/.6)}
+#now{text-align:center;min-height:120px;margin-bottom:22px}
+#now h2{font-size:24px;line-height:1.4;overflow-wrap:anywhere}
+#now .meta{display:block}
+#now button{margin-top:10px;padding:13px 40px;box-shadow:0 0 36px -6px var(--a)}
+.track{display:block;height:3px;width:160px;margin:8px auto 0;background:#ffffff22;border-radius:9px;overflow:hidden}.track i{display:block;height:100%;background:var(--a)}
+.bar{position:sticky;top:0;z-index:3;padding:10px 0;display:grid;grid-template-columns:1fr 112px;gap:8px;background:#040406e8;backdrop-filter:blur(20px)}
+.chips{grid-column:1/-1;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:2px}
+.chips button{flex:none;background:none;color:var(--m);padding:6px 14px}
+.chips button[aria-pressed=true]{background:var(--t);color:var(--bg)}
+#list{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:20px 12px;margin-top:10px}
+article{position:relative;min-width:0}
+article .poster{width:100%}
+.meta{display:flex;justify-content:space-between;padding:6px 4px 0}
+.poster{position:relative;display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start;aspect-ratio:2/3;padding:14px;border-radius:24px;overflow:hidden;text-align:start;isolation:isolate;border:1px solid var(--line);background:radial-gradient(circle at 20% 18%,hsl(var(--h) 95% 62%),transparent 48%),radial-gradient(circle at 95% 60%,hsl(calc(var(--h) + 110) 90% 48%),transparent 52%),#0b0b12}
+.poster::before{content:attr(data-l);position:absolute;z-index:-1;top:-12%;inset-inline-end:-6%;font-size:170px;font-weight:900;line-height:1.3;color:#ffffff1c}
+.poster::after{content:"";position:absolute;inset:35% 0 0;z-index:-1;background:linear-gradient(transparent,#000d)}
+.poster b{font-size:19px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.poster small{color:#ffffffb0;margin-top:4px}
+article .poster:hover{transform:translateY(-6px);box-shadow:0 18px 40px -14px hsl(var(--h) 90% 55%/.8)}
+.ring{position:absolute;top:30%;left:50%;translate:-50%;width:64px;height:64px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(#0b0b12 56%,transparent 58%),conic-gradient(var(--a) var(--p),#ffffff22 0)}
+.lock{position:absolute;top:8px;inset-inline-end:8px;padding:6px 10px;background:#0009;font-size:12px}
+.lock[aria-pressed=true]{background:var(--a);color:var(--ink)}
+.note{text-align:center;color:var(--m);padding:56px 16px;grid-column:1/-1}
+.sk{aspect-ratio:2/3;border-radius:24px;background:var(--s);animation:p 1s infinite alternate}@keyframes p{to{opacity:.35}}
+#dock{position:fixed;left:50%;translate:-50% 0;bottom:calc(16px + env(safe-area-inset-bottom));z-index:4;display:flex;gap:6px;padding:7px;border-radius:99px;background:#15151eb8;border:1px solid var(--line);backdrop-filter:blur(24px) saturate(180%);box-shadow:0 20px 50px #000c;white-space:nowrap}
+#dock button:not(.pri){background:none}
+dialog{color:var(--t);background:#0d0d13f5;border:1px solid var(--line);border-radius:32px;padding:20px;width:min(560px,100% - 20px);max-height:92dvh;margin:auto;box-shadow:0 -10px 80px -30px hsl(var(--h) 90% 55%)}
+dialog[open]{animation:up .35s cubic-bezier(.2,.9,.2,1)}@keyframes up{from{opacity:0;transform:translateY(50px) scale(.96)}}
+dialog::backdrop{background:#000c;backdrop-filter:blur(14px)}
+#player{width:min(1000px,100% - 12px)}
+.dh{display:flex;gap:12px;justify-content:space-between;align-items:start;margin-bottom:14px}.dh h2{font-size:17px;overflow-wrap:anywhere}
+video{width:100%;max-height:68dvh;background:#000;border-radius:18px;aspect-ratio:16/9}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.check{display:flex;align-items:center;gap:8px}.check input{width:18px;height:18px;accent-color:var(--a)}
+details{margin-top:36px;color:var(--m)}details button{margin-top:8px;padding-inline:0}
+#toast{position:fixed;bottom:96px;left:50%;translate:-50% 0;background:var(--t);color:var(--bg);padding:10px 18px;border-radius:99px;font-weight:700;width:max-content;max-width:90vw;z-index:9}
+@media(max-width:600px){dialog{margin-bottom:0;width:100%;max-width:100%;border-radius:32px 32px 0 0}#list{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){*,*::before{animation:none!important;transition:none!important}}
+</style></head>
 <body>
-  <main class="shell">
-    <section id="authView" class="auth-card" aria-labelledby="authTitle">
-      <div class="brand-mark" aria-hidden="true">▶</div>
-      <h1 id="authTitle">مكتبة TorBox</h1>
-      <p class="muted">موقعك الخاص لأفلامك المحمّلة. المفتاح يبقى مشفّرًا في هذا الجهاز، ولا يُحفظ في GitHub.</p>
-
-      <form id="setupForm" class="form is-hidden" hidden>
-        <label>
-          مفتاح TorBox API
-          <input id="apiKeyInput" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="الصق المفتاح هنا مرة واحدة" required>
-        </label>
-        <label>
-          كلمة مرور الموقع
-          <input id="setupPassword" type="password" autocomplete="new-password" minlength="8" placeholder="8 أحرف أو أكثر" required>
-        </label>
-        <label>
-          تأكيد كلمة المرور
-          <input id="setupPassword2" type="password" autocomplete="new-password" minlength="8" required>
-        </label>
-        <button class="primary big" type="submit">حفظ مشفّر وفتح مكتبتي</button>
-        <p class="hint">انسخ المفتاح من إعدادات TorBox. لا ترسله لأحد، ولا تضعه في أي مستودع.</p>
-      </form>
-
-      <form id="unlockForm" class="form is-hidden" hidden>
-        <label>
-          كلمة مرور الموقع
-          <input id="unlockPassword" type="password" autocomplete="current-password" placeholder="كلمة المرور التي اخترتها" required>
-        </label>
-        <button class="primary big" type="submit">فتح المكتبة</button>
-        <button id="forgetFromAuth" class="ghost danger" type="button">نسيت كلمة المرور؟ احذف المفتاح من هذا الجهاز</button>
-      </form>
-
-      <button id="demoButton" class="ghost" type="button" hidden>فتح نسخة تجريبية محلية</button>
-      <p id="authError" class="error" role="alert"></p>
-    </section>
-
-    <section id="appView" hidden>
-      <header class="topbar">
-        <div>
-          <h1>مكتبة TorBox</h1>
-          <p id="stats" class="muted small">جارٍ التحميل…</p>
-        </div>
-        <div class="top-actions">
-          <button id="refreshButton" class="icon-button" type="button" aria-label="تحديث المكتبة" title="تحديث">↻</button>
-          <button id="lockButton" class="icon-button" type="button" aria-label="قفل الموقع" title="قفل">🔒</button>
-        </div>
-      </header>
-
-      <div class="toolbar">
-        <input id="searchInput" type="search" placeholder="ابحث في أفلامك…" autocomplete="off">
-        <select id="sortSelect" aria-label="الترتيب">
-          <option value="newest">الأحدث</option>
-          <option value="size">الأكبر حجمًا</option>
-          <option value="name">الاسم</option>
-        </select>
-      </div>
-
-      <nav id="filterChips" class="chips" aria-label="تصفية المكتبة">
-        <button type="button" data-filter="all" class="chip active">الكل</button>
-        <button type="button" data-filter="ready" class="chip">جاهز للتشغيل</button>
-        <button type="button" data-filter="downloading" class="chip">قيد التحميل</button>
-        <button type="button" data-filter="torrent" class="chip">تورنت</button>
-        <button type="button" data-filter="webdl" class="chip">روابط ويب</button>
-        <button type="button" data-filter="airlocked" class="chip">AirLock</button>
-      </nav>
-
-      <button id="toggleAdd" class="primary add-toggle" type="button">＋ إضافة Magnet أو رابط</button>
-      <form id="addForm" class="add-panel" hidden>
-        <label>
-          Magnet أو رابط تحميل مدعوم
-          <textarea id="addInput" rows="3" placeholder="magnet:?xt=… أو https://…" required></textarea>
-        </label>
-        <label class="check-row">
-          <input id="queueInput" type="checkbox">
-          ضعه في الانتظار بدل بدئه فورًا
-        </label>
-        <button class="primary" type="submit">إضافة إلى TorBox</button>
-      </form>
-
-      <p id="appError" class="error" role="alert"></p>
-      <div id="loading" class="loading" hidden>جارٍ جلب مكتبتك من TorBox…</div>
-      <div id="emptyState" class="empty" hidden></div>
-      <section id="library" class="library" aria-live="polite"></section>
-
-      <details class="settings">
-        <summary>الأمان والإعدادات</summary>
-        <p>المفتاح مشفّر في هذا المتصفح فقط. القفل يمسحه من ذاكرة الصفحة، وحذفه من الجهاز يعني أنك ستلصقه من جديد.</p>
-        <button id="forgetButton" class="ghost danger" type="button">حذف المفتاح من هذا الجهاز</button>
-      </details>
-    </section>
-  </main>
-
-  <div id="playerOverlay" class="player-overlay" hidden>
-    <div class="player-box">
-      <div class="player-head">
-        <h2 id="playerTitle"></h2>
-        <button id="closePlayer" class="icon-button" type="button" aria-label="إغلاق المشغّل">✕</button>
-      </div>
-      <video id="videoPlayer" controls playsinline preload="metadata"></video>
-      <p id="playerError" class="error" role="alert"></p>
-      <button id="externalPlayer" class="ghost" type="button">فتح في مشغّل خارجي</button>
-    </div>
-  </div>
-
-  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
-  <script src="app.js?v=3" defer></script>
-</body>
-</html>
+<main class="wrap">
+<section id="auth"><img class="logo" alt="" src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20512%20512%22%3E%3Crect%20width%3D%22512%22%20height%3D%22512%22%20rx%3D%22110%22%20fill%3D%22%23d7ff5f%22/%3E%3Cpath%20d%3D%22M190%20140v232l200-116z%22%20fill%3D%22%231d1400%22/%3E%3C/svg%3E"><h1>مكتبة TorBox</h1><p>أفلامك في مكان واحد. مفتاحك يبقى مشفّرًا في هذا الجهاز.</p>
+<form id="setup" hidden><label>مفتاح TorBox API<input id="apiKey" type="password" autocomplete="off" required ></label><label>كلمة مرور الموقع (8 أحرف على الأقل)<input id="pw1" type="password" autocomplete="new-password" required minlength="8"></label><label>تأكيد كلمة المرور<input id="pw2" type="password" autocomplete="new-password" required minlength="8"></label><button class="pri">حفظ وفتح المكتبة</button></form>
+<form id="unlock" hidden><label>كلمة مرور الموقع<input id="pw" type="password" autocomplete="current-password" required ></label><button class="pri">فتح المكتبة</button><button type="button" class="bad" id="forget2">نسيت كلمة المرور؟ احذف المفتاح</button></form>
+<button id="demo" type="button" hidden>تجربة التصميم ببيانات وهمية</button><p id="authErr" role="alert"></p></section>
+<section id="app" hidden>
+<header><div><h1>مكتبتي</h1><p id="stats"></p></div></header>
+<div id="flow"></div><div id="now"></div>
+<div class="bar"><input id="search" type="search" placeholder="ابحث في أفلامك" aria-label="بحث"><select id="sort" aria-label="الترتيب"><option value="new">الأحدث</option><option value="size">الأكبر</option><option value="name">الاسم</option></select><nav class="chips" id="chips"><button type="button" data-f="all" aria-pressed="true">الكل</button><button type="button" data-f="ready" aria-pressed="false">جاهز</button><button type="button" data-f="downloading" aria-pressed="false">قيد التحميل</button><button type="button" data-f="torrent" aria-pressed="false">تورنت</button><button type="button" data-f="webdl" aria-pressed="false">روابط ويب</button><button type="button" data-f="air" aria-pressed="false">AirLock</button></nav></div>
+<div id="list"></div>
+<details><summary>الأمان والإعدادات</summary><p>يُقفل الموقع بعد 30 دقيقة من عدم النشاط.</p><button type="button" class="bad" id="forget">حذف المفتاح من هذا الجهاز</button></details>
+<nav id="dock"><button id="refresh" type="button">تحديث</button><button id="fab" type="button" class="pri">＋ إضافة</button><button id="lock" type="button">قفل</button></nav></section></main>
+<dialog id="addBox"><div class="dh"><h2>إضافة إلى TorBox</h2><button type="button" data-close aria-label="إغلاق">✕</button></div><form id="add"><label>رابط Magnet أو رابط تحميل<textarea id="link" rows="4" dir="ltr" required></textarea></label><label class="check"><input type="checkbox" id="queue">ضعه في الانتظار</label><button class="pri">إضافة</button></form></dialog>
+<dialog id="player"><div class="dh"><h2 id="pTitle" dir="auto"></h2><button type="button" data-close aria-label="إغلاق">✕</button></div><video id="video" controls playsinline preload="metadata"></video><p id="pMsg" role="alert"></p><select id="files" aria-label="اختر الملف" dir="ltr"></select><div class="row"><button type="button" id="vlc" class="pri">فتح في VLC</button><button type="button" id="copy">نسخ الرابط</button></div></dialog>
+<div id="toast" role="status" hidden></div>
+<script>
+"use strict";
+const API="https://torbox-api.aminox-dag.workers.dev/v1/api",VAULT="tbx.vault",$=i=>document.getElementById(i);
+let key="",items=[],filter="all",demo=false,cur=null,idle=Date.now(),busy=false,tt;
+const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch{return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}},del(k){try{localStorage.removeItem(k)}catch{}}};
+const enc=new TextEncoder,b64=a=>btoa(String.fromCharCode(...new Uint8Array(a))),un=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+async function derive(pw,salt,it=310000){const k=await crypto.subtle.importKey("raw",enc.encode(pw),"PBKDF2",false,["deriveKey"]);return crypto.subtle.deriveKey({name:"PBKDF2",salt,iterations:it,hash:"SHA-256"},k,{name:"AES-GCM",length:256},false,["encrypt","decrypt"])}
+async function saveVault(pw,k){const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));const d=await crypto.subtle.encrypt({name:"AES-GCM",iv},await derive(pw,salt),enc.encode(k));store.set(VAULT,{s:b64(salt),i:b64(iv),d:b64(d)})}
+function toast(m){const t=$("toast");(document.querySelector("dialog[open]")||document.body).append(t);t.textContent=m;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,3200)}
+function el(tag,props={},...kids){const n=Object.assign(document.createElement(tag),props);n.append(...kids);return n}
+async function api(path,opt={}){
+ const r=await fetch(API+path,{...opt,cache:"no-store",headers:{Authorization:"Bearer "+key,...opt.headers}});
+ const j=await r.json().catch(()=>({}));
+ if(!r.ok||j.success===false)throw Error(r.status===401||r.status===403?"رفض TorBox الطلب. تأكد من المفتاح.":j.detail||"تعذّر الاتصال بـ TorBox ("+r.status+")");
+ return j.data;
+}
+const size=b=>b>=1073741824?(b/1073741824).toFixed(1)+" GB":Math.round((b||0)/1048576)+" MB";
+const hue=s=>[...s].reduce((a,c)=>(a*31+c.charCodeAt(0))%360,7);
+const videos=x=>(x.files||[]).filter(f=>/\.(mp4|mkv|webm|mov|m4v|avi|ts)$/i.test(f.name||f.short_name||"")||(f.mimetype||"").startsWith("video/")).sort((a,b)=>(a.name||"").localeCompare(b.name||"",undefined,{numeric:true}));
+const ready=x=>!!(x.download_finished||x.download_present||x.cached);
+const pct=x=>Math.min(100,Math.round((x.progress||0)*100));
+const tests={all:()=>true,ready,downloading:x=>!ready(x),torrent:x=>x.kind==="torrents",webdl:x=>x.kind==="webdl",air:x=>x.airlocked};
+async function load(quiet){
+ if(busy)return;busy=true;const sess=key;
+ if(!quiet){$("list").replaceChildren(...Array.from({length:4},()=>el("div",{className:"sk"})));$("stats").textContent="جارٍ جلب مكتبتك…"}
+ try{
+  if(!demo){
+   const kinds=["torrents","webdl"],res=await Promise.allSettled(kinds.map(k=>api("/"+k+"/mylist?bypass_cache=true")));
+   if(sess!==key)return;
+   if(res.every(r=>r.status==="rejected"))throw res[0].reason;
+   items=res.flatMap((r,i)=>r.status==="fulfilled"?[].concat(r.value||[]).map(x=>({...x,kind:kinds[i]})):items.filter(x=>x.kind===kinds[i]));
+   if(res.some(r=>r.status==="rejected"))toast("تعذّر تحديث جزء من المكتبة");
+  }
+  render();
+ }catch(e){toast(e.message);if(!quiet){render();$("stats").textContent="فشل التحديث. اضغط تحديث للمحاولة."}}
+ finally{busy=false}
+}
+function parse(n){const q=/2160p|\b4k\b/i.test(n)?"4K":/1080p/i.test(n)?"1080p":/720p/i.test(n)?"720p":"",y=n.match(/\b(19|20)\d\d\b/)?.[0]||"";
+ const t=n.replace(/\.(mp4|mkv|avi)$/i,"").replace(/[._]+/g," ").split(/\b(?:19\d\d|20\d\d|2160p|1080p|720p|4k)\b/i)[0].replace(/[\s\[\](){}-]+$/,"").trim();
+ return{t:t||n,sub:[y,q].filter(Boolean).join("  ")}}
+function poster(x){
+ const n=x.name||"بدون اسم",p=parse(n),ok=ready(x);
+ const b=el("button",{type:"button",className:"poster",disabled:!ok,ariaLabel:"تشغيل "+n},el("b",{textContent:p.t,dir:"auto"}),el("small",{textContent:p.sub,dir:"ltr"}));
+ b.dataset.l=[...p.t][0]||"";b.style.setProperty("--h",hue(n));
+ if(!ok){const r=el("span",{className:"ring",textContent:pct(x)+"%"});r.style.setProperty("--p",pct(x)+"%");b.append(r)}
+ return b}
+let sig="",raf=0,now=null;
+function tilt(){raf=0;const f=$("flow"),r=f.getBoundingClientRect(),mid=r.left+r.width/2;let best,min=1e9;
+ for(const c of f.children){const b=c.getBoundingClientRect(),d=(b.left+b.width/2-mid)/b.width,k=Math.max(-1,Math.min(1,d));
+  c.style.transform=`perspective(900px) rotateY(${-k*32}deg) scale(${1-Math.abs(k)*.16})`;c.style.opacity=1-Math.abs(k)*.45;
+  if(Math.abs(d)<min){min=Math.abs(d);best=c}}
+ if(best&&best.item!==now)focusOn(best.item)}
+function focusOn(x){now=x;const n=x.name||"بدون اسم",last=store.get("tbx.last"),on=last&&last.id===x.id&&last.kind===x.kind,p=on?store.get(last.pk)?.p||0:0;
+ document.documentElement.style.setProperty("--h",hue(n));
+ const btn=el("button",{type:"button",className:"pri",textContent:on?"▶ أكمل المشاهدة":"▶ شاهد الآن",onclick:()=>open(x,on?last.file:undefined)});
+ const bar=el("i");bar.style.width=p+"%";
+ $("now").replaceChildren(el("h2",{textContent:parse(n).t,dir:"auto"}),el("p",{className:"meta",textContent:size(x.size)}),...(p?[el("span",{className:"track"},bar)]:[]),btn)}
+function flow(show){
+ const last=store.get("tbx.last"),isLast=x=>!!last&&x.id===last.id&&x.kind===last.kind;
+ const top=items.filter(ready).sort((a,b)=>isLast(b)-isLast(a)||new Date(b.created_at)-new Date(a.created_at)).slice(0,8);
+ $("flow").hidden=$("now").hidden=!show||!top.length;
+ if($("flow").hidden)return;
+ const s=top.map(x=>x.kind+x.id+x.name).join();
+ if(s!==sig){sig=s;$("flow").replaceChildren(...top.map(x=>{const b=poster(x);b.item=x;b.onclick=()=>b.item===now?open(x):b.scrollIntoView({behavior:"smooth",block:"nearest",inline:"center"});return b}))}
+ else[...$("flow").children].forEach((c,i)=>c.item=top[i]);
+ now=null;requestAnimationFrame(tilt)}
+function render(){
+ const q=$("search").value.trim().toLowerCase(),by=$("sort").value;
+ const out=items.filter(x=>tests[filter](x)&&(x.name||"").toLowerCase().includes(q)).sort((a,b)=>by==="size"?b.size-a.size:by==="name"?(a.name||"").localeCompare(b.name||""):new Date(b.created_at)-new Date(a.created_at));
+ $("stats").textContent=items.length+" عنصر، "+size(items.reduce((a,x)=>a+(x.size||0),0))+(demo?" (تجريبي)":"");
+ $("list").replaceChildren(...out.map(card));
+ if(!out.length)$("list").append(el("p",{className:"note",textContent:items.length?"لا توجد نتائج. غيّر البحث أو التصفية.":"مكتبتك فارغة. أضف Magnet أو رابطًا لتبدأ."}));
+ flow(!q&&filter==="all")}
+function card(x){
+ const b=poster(x);b.onclick=()=>open(x);
+ const lock=el("button",{type:"button",className:"lock",textContent:"🔒",title:"AirLock",ariaLabel:"AirLock",ariaPressed:String(!!x.airlocked),onclick:async()=>{
+  lock.disabled=true;const v=!x.airlocked,t=x.kind==="torrents";
+  try{if(!demo)await api(t?"/torrents/edittorrent":"/webdl/editwebdownload",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({[t?"torrent_id":"webdl_id"]:x.id,airlocked:v})});x.airlocked=v;toast(v?"تم تفعيل AirLock":"تم إلغاء AirLock");render()}
+  catch(e){toast(e.message);lock.disabled=false}}});
+ return el("article",{},b,el("div",{className:"meta"},el("span",{textContent:ready(x)?"جاهز":"قيد التحميل"}),el("span",{textContent:size(x.size),dir:"ltr"})),lock);
+}
+function open(x,fid){
+ const f=videos(x);if(!f.length)return toast("لا يوجد ملف فيديو في هذا العنصر");
+ const s=$("files");s.replaceChildren(...f.map(v=>el("option",{value:v.id,textContent:v.short_name||v.name})));s.hidden=f.length<2;
+ if(f.some(v=>v.id===fid))s.value=fid;
+ cur={x};$("player").showModal();play();
+}
+async function play(){
+ const x=cur.x,file=Number($("files").value),v=$("video"),me=cur={x,file,pk:`tbx.pos.${x.kind}.${x.id}.${file}`,url:""};
+ $("pTitle").textContent=x.name;$("pMsg").textContent="جارٍ تجهيز الرابط…";v.pause();v.removeAttribute("src");v.load();
+ if(demo){$("pMsg").textContent="التشغيل غير متاح في النسخة التجريبية.";return}
+ try{
+  const p=new URLSearchParams({token:key,[x.kind==="torrents"?"torrent_id":"web_id"]:x.id,file_id:file});
+  const url=await api(`/${x.kind}/requestdl?${p}`);
+  if(cur!==me)return;
+  me.url=url;v.src=url;$("pMsg").textContent="";
+  store.set("tbx.last",{id:x.id,kind:x.kind,file,pk:me.pk,name:x.name});
+  v.play().catch(()=>{});
+ }catch(e){if(cur===me)$("pMsg").textContent=e.message}
+}
+const video=$("video");
+$("flow").onscroll=()=>raf||=requestAnimationFrame(tilt);
+video.onloadedmetadata=()=>{const s=store.get(cur?.pk);if(s&&s.t<video.duration-30)video.currentTime=s.t};
+video.ontimeupdate=()=>{if(cur?.pk&&video.currentTime>5&&video.duration)store.set(cur.pk,{t:video.currentTime,p:video.currentTime/video.duration*100})};
+video.onerror=()=>{if(cur?.url)$("pMsg").textContent="المتصفح لا يدعم هذه الصيغة. افتح الفيديو في VLC أو انسخ الرابط."};
+$("files").onchange=play;
+$("player").onclose=()=>{video.pause();video.removeAttribute("src");video.load();cur=null;render()};
+$("copy").onclick=()=>cur?.url&&navigator.clipboard.writeText(cur.url).then(()=>toast("تم نسخ الرابط"),()=>toast("تعذّر النسخ"));
+$("vlc").onclick=()=>{if(!cur?.url)return;video.pause();location.href=/Android/i.test(navigator.userAgent)?"intent:"+cur.url+"#Intent;package=org.videolan.vlc;type=video/*;end":"vlc://"+cur.url};
+function enter(){$("auth").hidden=true;$("app").hidden=false;idle=Date.now();document.querySelectorAll("form").forEach(f=>f.reset());load()}
+function lockNow(){key="";items=[];cur=null;sig="";$("flow").replaceChildren();$("now").replaceChildren();document.querySelectorAll("dialog[open]").forEach(d=>d.close());$("list").replaceChildren();$("app").hidden=true;$("auth").hidden=false;demo=false;authMode()}
+function authMode(){const has=!!(store.get(VAULT)||store.get("torbox-vault-v1"));$("setup").hidden=has;$("unlock").hidden=!has;$("authErr").textContent=""}
+function forget(){if(!confirm("حذف المفتاح المشفّر من هذا الجهاز؟"))return;store.del(VAULT);store.del("torbox-vault-v1");store.del("tbx.last");lockNow()}
+$("setup").onsubmit=async e=>{e.preventDefault();const pw=$("pw1").value;
+ if(pw!==$("pw2").value)return $("authErr").textContent="كلمتا المرور غير متطابقتين.";
+ const b=e.submitter;b.disabled=true;
+ try{key=$("apiKey").value.trim();await api("/user/me?settings=false");await saveVault(pw,key);enter()}
+ catch(x){key="";$("authErr").textContent=x.message||"تعذّر الحفظ. تأكد من المفتاح والاتصال."}finally{b.disabled=false}};
+$("unlock").onsubmit=async e=>{e.preventDefault();const b=e.submitter,v=store.get(VAULT);b.disabled=true;
+ try{const pw=$("pw").value;
+  if(v){key=new TextDecoder().decode(await crypto.subtle.decrypt({name:"AES-GCM",iv:un(v.i)},await derive(pw,un(v.s)),un(v.d)))}
+  else{const o=store.get("torbox-vault-v1");key=new TextDecoder().decode(await crypto.subtle.decrypt({name:"AES-GCM",iv:un(o.iv)},await derive(pw,un(o.salt),o.iterations),un(o.data)));await saveVault(pw,key);store.del("torbox-vault-v1")}
+  enter()}
+ catch{$("authErr").textContent="كلمة المرور غير صحيحة."}finally{b.disabled=false}};
+$("add").onsubmit=async e=>{e.preventDefault();const t=$("link").value.trim(),m=t.startsWith("magnet:"),b=e.submitter;
+ if(!m&&!/^https?:\/\//i.test(t))return toast("الصق رابط magnet أو https");
+ if(demo)return toast("الإضافة غير متاحة في النسخة التجريبية");
+ const f=new FormData;f.append(m?"magnet":"link",t);f.append("as_queued",$("queue").checked);b.disabled=true;
+ try{await api(m?"/torrents/createtorrent":"/webdl/createwebdownload",{method:"POST",body:f});$("add").reset();$("addBox").close();toast("تمت الإضافة إلى TorBox");load(true)}
+ catch(x){toast(x.message)}finally{b.disabled=false}};
+$("fab").onclick=()=>$("addBox").showModal();
+document.querySelectorAll("[data-close]").forEach(b=>b.onclick=()=>b.closest("dialog").close());
+$("search").oninput=$("sort").onchange=render;
+$("chips").onclick=e=>{const b=e.target.closest("button");if(!b)return;filter=b.dataset.f;[...$("chips").children].forEach(c=>c.ariaPressed=String(c===b));render()};
+$("refresh").onclick=()=>load();$("lock").onclick=lockNow;$("forget").onclick=$("forget2").onclick=forget;
+$("demo").hidden=location.hostname==="aminoxdag.github.io";
+$("demo").onclick=()=>{demo=true;items=["Dune Part Two 2024 2160p","Interstellar 2014 1080p","Oppenheimer 2023 2160p","The Batman 2022 1080p","Arrival 2016 1080p","Sicario 2015 720p","Blade Runner 2049 2160p","Whiplash 2014 1080p"].map((n,i)=>({id:i,kind:i%2?"webdl":"torrents",name:n,size:(i%4+2)*3e9,created_at:Date.now()-i*1e8,progress:i===3?.62:1,download_finished:i!==3,airlocked:i===1,files:[{id:0,name:n+".mp4"}]}));enter()};
+["pointerdown","keydown","scroll"].forEach(n=>addEventListener(n,()=>idle=Date.now(),{passive:true}));
+function idleCheck(){if(!video.paused)idle=Date.now();if(key&&Date.now()-idle>18e5)lockNow()}
+setInterval(idleCheck,3e4);document.addEventListener("visibilitychange",()=>document.hidden||idleCheck());
+setInterval(()=>{if(key&&!document.hidden&&!$("player").open&&items.some(x=>!ready(x)))load(true)},2e4);
+authMode();
+</script></body></html>
