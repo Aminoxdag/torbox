@@ -1,6 +1,6 @@
 "use strict";
 
-const API_BASE = "https://api.torbox.app/v1/api";
+const API_BASE = "https://torbox-api.aminox-dag.workers.dev/v1/api";
 const VAULT_KEY = "torbox-vault-v1";
 const POSITIONS_KEY = "torbox-positions-v1";
 const VIDEO_EXTENSIONS = new Set(["mp4", "mkv", "avi", "mov", "webm", "m4v", "ts", "wmv", "flv", "mpg", "mpeg"]);
