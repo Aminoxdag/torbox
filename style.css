@@ -587,3 +587,13 @@ details button { min-height: 38px; margin: 3px 8px 0 0; padding: 5px 8px; font-s
   #librarySection .section-heading p { max-width: 17ch; font-size: 11px; }
   .section-hint { font-size: 10px; }
 }
+
+/* Stremio / Nuvio addons */
+#addonGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:20px 12px;margin-top:10px}
+#addonGrid article button{width:100%;padding:0;background:none;text-align:start;border-radius:var(--radius-lg);overflow:hidden;color:var(--text)}
+#addonGrid img{width:100%;aspect-ratio:2/3;object-fit:cover;display:block;background:var(--panel)}
+#addonGrid .t{font-weight:700;font-size:14px;line-height:1.4;padding:6px 4px 0;overflow-wrap:anywhere}
+.addonRow{display:flex;gap:8px;align-items:center;justify-content:space-between;background:var(--panel-soft);border:1px solid var(--line);border-radius:var(--radius-md);padding:10px 14px;margin-top:8px}
+.addonRow small{color:var(--muted);display:block}
+.streamBtn{display:block;width:100%;text-align:start;margin-top:8px;border-radius:var(--radius-md);white-space:pre-line;overflow-wrap:anywhere}
+@media(max-width:600px){#addonGrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
