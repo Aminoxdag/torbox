@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0e0e12"><meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-uIC4os1PqtD2QUK+qwiUJsBN5s0yylHAOqtgYX/mYMU='; style-src 'sha256-UTD72di5VKkg6N4LSDZdq1LIs2Wempa0PSqZRwIcg00='; img-src https: data:; media-src https: blob:; connect-src https:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-plwj9kyzQ1j7QZhrjGcU/YfIbSFTgm7SFSm9qtywUns='; style-src 'sha256-UTD72di5VKkg6N4LSDZdq1LIs2Wempa0PSqZRwIcg00='; img-src https: data:; media-src https: blob:; connect-src https:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <title>TorBox — المشغّل</title><link rel="manifest" href="manifest.json">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='110' fill='%23c6a16b'/%3E%3Cpath d='M190 140v232l200-116z' fill='%23241d13'/%3E%3C/svg%3E">
 <style>
@@ -159,14 +159,18 @@ async function doSearch(){
  if(!q){$("results").hidden=true;$("rows").hidden=false;$("hero").hidden=false;return}
  $("rows").hidden=true;$("hero").hidden=true;$("results").hidden=false;
  $("resultsTitle").textContent="نتائج البحث عن «"+q+"»";$("resultsNote").textContent="جارٍ البحث…";
- const targets=allCatalogs().filter(({cat})=>(cat.extraSupported||[]).includes("search"));
- const res=await Promise.allSettled(targets.map(({addon,cat})=>
-  fetchJSON(`${addonBase(addon.url)}/catalog/${cat.type}/${encodeURIComponent(cat.id)}/search=${encodeURIComponent(q)}.json`)
-  .then(j=>(j.metas||[]).map(m=>({addon,m})))));
+ const targets=(addons||[]).flatMap(a=>(a.manifest.catalogs||[]).map(c=>({addon:a,cat:c})));
+ const searchable=c=>(c.extraSupported||[]).includes("search")||(c.extra||[]).some(e=>e.name==="search");
+ const res=await Promise.allSettled(targets.map(async({addon,cat})=>{
+  const base=`${addonBase(addon.url)}/catalog/${cat.type}/${encodeURIComponent(cat.id)}`;
+  if(searchable(cat)){try{const j=await fetchJSON(base+"/search="+encodeURIComponent(q)+".json");
+    return (j.metas||[]).map(m=>({addon,m}))}catch{}}
+  const j=await fetchJSON(base+".json");
+  return (j.metas||[]).filter(m=>(m.name||"").toLowerCase().includes(q.toLowerCase())).map(m=>({addon,m}))}));
  const items=res.flatMap(r=>r.status==="fulfilled"?r.value:[]);
  const seen=new Set(),uniq=items.filter(({m})=>!seen.has(m.type+m.id)&&seen.add(m.type+m.id));
  $("resultsGrid").replaceChildren(...uniq.map(({addon,m})=>card(addon,m)));
- $("resultsNote").textContent=uniq.length?"":"لا توجد نتائج من الإضافات المثبتة."}
+ $("resultsNote").textContent=uniq.length?"":"لا توجد نتائج. ملاحظة: إضافات المصادر فقط (stream) ما عندها بحث؛ البحث يجي من إضافات الكتالوج."}
 async function openItem(addon,m){
  curMeta={addon,meta:m};$("aTitle").textContent=m.name||"";$("aDesc").textContent=m.description||"";
  $("streams").replaceChildren(el("p",{className:"note",textContent:"جارٍ جلب المصادر…"}));
