@@ -1,10 +1,20 @@
 <!doctype html>
-<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#12120f"><meta name="referrer" content="no-referrer"><meta name="apple-mobile-web-app-capable" content="yes"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-1XzAhQ7dirxhf7V1IOUH7vqlkCk97Rbajz4G5E9oRHs='; style-src 'self'; img-src https: data:; media-src https: blob:; connect-src https:; manifest-src 'self'; base-uri 'none'; form-action 'none'"><title>مكتبة TorBox</title><link rel="manifest" href="manifest.json"><link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20512%20512%22%3E%3Crect%20width%3D%22512%22%20height%3D%22512%22%20rx%3D%22110%22%20fill%3D%22%23c6a16b%22/%3E%3Cpath%20d%3D%22M190%20140v232l200-116z%22%20fill%3D%22%23241d13%22/%3E%3C/svg%3E"><link rel="stylesheet" href="style.css"></head>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#12120f"><meta name="referrer" content="no-referrer"><meta name="apple-mobile-web-app-capable" content="yes"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-ca5fBJ6ruYeLTRcAkbOHhJoOigVQuGoqlw/W234JnrY='; style-src 'self'; img-src https: data:; media-src https: blob:; connect-src https:; manifest-src 'self'; base-uri 'none'; form-action 'none'"><title>مكتبة TorBox</title><link rel="manifest" href="manifest.json"><link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20512%20512%22%3E%3Crect%20width%3D%22512%22%20height%3D%22512%22%20rx%3D%22110%22%20fill%3D%22%23c6a16b%22/%3E%3Cpath%20d%3D%22M190%20140v232l200-116z%22%20fill%3D%22%23241d13%22/%3E%3C/svg%3E"><link rel="stylesheet" href="style.css"></head>
 <body>
 <main class="wrap">
 <section id="auth"><img class="logo" alt="" src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20512%20512%22%3E%3Crect%20width%3D%22512%22%20height%3D%22512%22%20rx%3D%22110%22%20fill%3D%22%23c6a16b%22/%3E%3Cpath%20d%3D%22M190%20140v232l200-116z%22%20fill%3D%22%23241d13%22/%3E%3C/svg%3E"><span class="eyebrow auth-eyebrow">مكتبتك، على إيقاعك</span><h1>مكتبة TorBox</h1><p>أفلامك في مكان واحد. مفتاحك يبقى مشفّرًا في هذا الجهاز.</p>
 <form id="setup" hidden><label>مفتاح TorBox API<input id="apiKey" type="password" autocomplete="off" required ></label><label>كلمة مرور الموقع (8 أحرف على الأقل)<input id="pw1" type="password" autocomplete="new-password" required minlength="8"></label><label>تأكيد كلمة المرور<input id="pw2" type="password" autocomplete="new-password" required minlength="8"></label><label class="check"><input id="rememberSetup" type="checkbox"><span>تذكرني على هذا الجهاز</span></label><small class="remember-note">يفتح تلقائيًا عند فتح الموقع مجددًا؛ وبعد 30 دقيقة من دون تفاعل يطلب كلمة المرور، ويُعدّ تشغيل الفيديو نشاطًا.</small><small class="remember-note">أي شخص يستخدم متصفحك وهو مفتوح يستطيع الوصول؛ فعّله على جهاز شخصي محمي فقط.</small><button class="pri">حفظ وفتح المكتبة</button></form>
 <form id="unlock" hidden><label>كلمة مرور الموقع<input id="pw" type="password" autocomplete="current-password" required ></label><label class="check"><input id="rememberUnlock" type="checkbox"><span>تذكرني على هذا الجهاز</span></label><small class="remember-note">يفتح تلقائيًا عند فتح الموقع مجددًا؛ وبعد 30 دقيقة من دون تفاعل يطلب كلمة المرور، ويُعدّ تشغيل الفيديو نشاطًا.</small><small class="remember-note">أي شخص يستخدم متصفحك وهو مفتوح يستطيع الوصول؛ فعّله على جهاز شخصي محمي فقط.</small><button class="pri">فتح المكتبة</button><button type="button" class="bad" id="forget2">نسيت كلمة المرور؟ احذف المفتاح</button></form>
+<button id="serverToggle" type="button">حساب خادمي — يفتح من أي جهاز</button>
+<form id="serverAuth" hidden>
+<label>الإيميل<input id="sbEmail" type="email" autocomplete="email" required dir="ltr"></label>
+<label>كلمة مرور الحساب (8 أحرف على الأقل)<input id="sbPw" type="password" autocomplete="current-password" required minlength="8"></label>
+<label>مفتاح TorBox API (عند إنشاء حساب جديد فقط)<input id="sbApi" type="password" autocomplete="off"></label>
+<label class="check"><input id="sbRemember" type="checkbox" checked><span>تذكرني على هذا الجهاز</span></label>
+<small class="remember-note">مفتاحك يُشفَّر بكلمة مرورك في جهازك قبل رفعه؛ الخادم يحفظ النسخة المشفّرة فقط.</small>
+<button class="pri">تسجيل الدخول</button>
+<button type="button" id="sbSignup">إنشاء حساب خادمي جديد</button>
+</form>
 <button id="demo" type="button" hidden>تجربة التصميم ببيانات وهمية</button><p id="authErr" role="alert"></p></section>
 <section id="app" hidden>
 <header>
@@ -312,5 +322,44 @@ renderInstalled();
 if(addons===null){addons=[];installAddon("https://v3-cinemeta.strem.io/manifest.json",true).catch(()=>renderCatalogChips())}
 else renderCatalogChips();
 $("addonsBtn").onclick=()=>$("addonsSection").scrollIntoView({behavior:"smooth"});
+
+// ===== Server account (Supabase) =====
+const SB="https://oudxovsweylsqzeymsfl.supabase.co",SBK="sb_publishable_V7lGGayjkJAAZ_laJ8JEuw_17Kfjoun";
+async function sbFetch(path,opts={},token){
+ const r=await fetch(SB+path,{...opts,headers:{apikey:SBK,"Content-Type":"application/json",...(token?{Authorization:"Bearer "+token}:{}),...(opts.headers||{})}});
+ const j=await r.json().catch(()=>({}));
+ if(!r.ok)throw Error(j.msg||j.message||j.error_description||("HTTP "+r.status));
+ return j}
+async function encryptVault(pw,k){const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));
+ const d=await crypto.subtle.encrypt({name:"AES-GCM",iv},await derive(pw,salt),enc.encode(k));
+ return{s:b64(salt),i:b64(iv),d:b64(d)}}
+async function decryptVault(pw,v){return new TextDecoder().decode(await crypto.subtle.decrypt({name:"AES-GCM",iv:un(v.i)},await derive(pw,un(v.s)),un(v.d)))}
+async function serverEnter(pw,rem){
+ await saveVault(pw,key);
+ if(rem){try{await saveRemembered(key);rememberOnDevice=true}catch{rememberOnDevice=false}}
+ enter()}
+$("serverToggle").onclick=()=>{const f=$("serverAuth");f.hidden=!f.hidden;
+ if(!f.hidden){$("setup").hidden=true;$("unlock").hidden=true}else authMode()};
+$("serverAuth").onsubmit=async e=>{e.preventDefault();const b=e.submitter;b.disabled=true;
+ try{const email=$("sbEmail").value.trim(),pw=$("sbPw").value;
+  const ses=await sbFetch("/auth/v1/token?grant_type=password",{method:"POST",body:JSON.stringify({email,password:pw})});
+  const rows=await sbFetch("/rest/v1/torbox_vaults?select=vault&user_id=eq."+ses.user.id,{},ses.access_token);
+  if(!rows.length)throw Error("لا توجد خزنة مربوطة بهذا الحساب بعد.");
+  try{key=await decryptVault(pw,rows[0].vault)}catch{throw Error("كلمة المرور غير صحيحة.")}
+  await serverEnter(pw,$("sbRemember").checked)}
+ catch(x){key="";$("authErr").textContent=x.message||"تعذّر تسجيل الدخول."}finally{b.disabled=false}};
+$("sbSignup").onclick=async e=>{const b=e.currentTarget;b.disabled=true;
+ try{const email=$("sbEmail").value.trim(),pw=$("sbPw").value,apiKey=$("sbApi").value.trim();
+  if(!email||pw.length<8)throw Error("اكتب الإيميل وكلمة مرور من 8 أحرف على الأقل.");
+  if(!apiKey)throw Error("الصق مفتاح TorBox API لإنشاء الحساب وربطه.");
+  key=apiKey;await api("/user/me?settings=false");
+  const ses=await sbFetch("/auth/v1/signup",{method:"POST",body:JSON.stringify({email,password:pw})});
+  if(!ses.access_token)throw Error("تم إنشاء الحساب. أكّد إيميلك من رسالة التأكيد ثم سجّل الدخول.");
+  const vault=await encryptVault(pw,key);
+  await sbFetch("/rest/v1/torbox_vaults",{method:"POST",headers:{Prefer:"resolution=merge-duplicates"},
+   body:JSON.stringify({user_id:ses.user.id,vault,updated_at:new Date().toISOString()})},ses.access_token);
+  toast("تم إنشاء حسابك الخادمي وربط TorBox");
+  await serverEnter(pw,$("sbRemember").checked)}
+ catch(x){key="";$("authErr").textContent=x.message||"تعذّر إنشاء الحساب."}finally{b.disabled=false}};
 authMode();autoUnlock();
 </script></body></html>
