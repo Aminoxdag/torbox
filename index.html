@@ -74,8 +74,8 @@ form label{display:block;margin:12px 0}form label span{display:block;margin-bott
 const $=i=>document.getElementById(i);
 const API="https://torbox-api.aminox-dag.workers.dev/v1/api";
 const SB="https://oudxovsweylsqzeymsfl.supabase.co",SBK="sb_publishable_V7lGGayjkJAAZ_laJ8JEuw_17Kfjoun";
-const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch{return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}},del(k){try{localStorage.removeItem(k)}catch{}}};
-let addons=store.get("tbx.addons")||null,curMeta=null,allStreams=[],quality="all",curUrl="",curTitle="",tt;
+const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch{return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}},del(k){try{localStorage.removeItem(k)}catch{}}};
+let addons=store.get("tbx.addons"),curMeta=null,allStreams=[],quality="all",curUrl="",curTitle="",tt;
 function toast(m){const t=$("toast");t.textContent=m;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,4200)}
 function el(tag,props={},...kids){const n=document.createElement(tag);for(const[k,v]of Object.entries(props)){if(k==="className")n.className=v;else if(k.startsWith("on"))n[k]=v;else if(k in n)n[k]=v;else n.setAttribute(k,v)}for(const k of kids)if(k!=null)n.append(k);return n}
 document.querySelectorAll("[data-close]").forEach(b=>b.onclick=()=>b.closest("dialog").close());
@@ -88,48 +88,76 @@ async function sbToken(){
  if(!sbSession)return null;
  const r=await fetch(SB+"/auth/v1/token?grant_type=refresh_token",{method:"POST",headers:{apikey:SBK,"Content-Type":"application/json"},body:JSON.stringify({refresh_token:sbSession.refresh_token})});
  const j=await r.json().catch(()=>({}));
- if(!r.ok||!j.access_token){sbSession=null;store.del("tbx.sbSession");return null}
+ if(!r.ok||!j.access_token){const fresh=store.get("tbx.sbSession");if(fresh&&fresh.refresh_token&&fresh.refresh_token!==sbSession.refresh_token){sbSession=fresh;return sbToken()}sbSession=null;store.del("tbx.sbSession");return null}
  sbSession={refresh_token:j.refresh_token,user_id:j.user.id,email:sbSession.email};store.set("tbx.sbSession",sbSession);
  return j.access_token}
+/* --- safe addon sync: union merge, never shrink except explicit delete --- */
+let addonsDeleted=store.get("tbx.addonsDeleted")||[];
+function slimManifest(m){if(!m||typeof m!=="object")return m;const o={};for(const k of["id","name","version","description","logo","background","types","resources","catalogs","idPrefixes","behaviorHints"])if(m[k]!==undefined)o[k]=m[k];return o}
+function saveAddons(){const slim=(addons||[]).map(a=>({url:a.url,manifest:slimManifest(a.manifest)}));
+ if(store.set("tbx.addons",slim))return true;
+ const mini=slim.map(a=>({url:a.url,manifest:{id:a.manifest.id,name:a.manifest.name,version:a.manifest.version,types:a.manifest.types,resources:a.manifest.resources,catalogs:a.manifest.catalogs,idPrefixes:a.manifest.idPrefixes}}));
+ return store.set("tbx.addons",mini)}
+function unionAddons(server,local){const by=new Map();
+ for(const a of[...(server||[]),...(local||[])]){if(!a||!a.url||addonsDeleted.includes(a.url))continue;
+  const prev=by.get(a.url);by.set(a.url,prev?{...prev,...a,manifest:a.manifest||prev.manifest}:a)}
+ return[...by.values()]}
+async function readServerAddons(token){
+ const r=await fetch(SB+"/rest/v1/torbox_vaults?select=addons&user_id=eq."+sbSession.user_id,{headers:{apikey:SBK,Authorization:"Bearer "+token}});
+ if(!r.ok)throw Error("HTTP "+r.status);
+ const rows=await r.json();
+ if(!Array.isArray(rows))throw Error("bad rows");
+ if(!rows.length)return null; /* no vault row yet */
+ return Array.isArray(rows[0].addons)?rows[0].addons:[]}
+function syncNote(txt){const n=$("syncNote");if(n)n.textContent=txt;const n2=$("syncNotePage");if(n2)n2.textContent=txt}
+async function syncPush(token,opts){
+ token=token||await sbToken();if(!token||!sbSession)return false;
+ try{const server=await readServerAddons(token);
+  if(server===null)return false; /* never create/overwrite without a vault row */
+  let merged=unionAddons(server,addons||[]);
+  if(opts&&opts.deletedUrl)merged=merged.filter(a=>a.url!==opts.deletedUrl);
+  addons=merged;saveAddons();
+  const r=await fetch(SB+"/rest/v1/torbox_vaults?user_id=eq."+sbSession.user_id,{method:"PATCH",
+   headers:{apikey:SBK,Authorization:"Bearer "+token,"Content-Type":"application/json",Prefer:"return=minimal"},
+   body:JSON.stringify({addons:merged,updated_at:new Date().toISOString()})});
+  if(!r.ok)throw Error("HTTP "+r.status);
+  return true}catch{syncNote("تعذّرت مزامنة الإضافات مع حسابك الآن؛ نسختك على الجهاز محفوظة ولن تُكتب فوق حسابك.");return false}}
 async function syncPull(){
  const token=await sbToken();
- if(!token){$("syncNote").textContent="إضافاتك محفوظة على هذا الجهاز. سجّل دخولك بحسابك الخادمي من أيقونة الحساب عشان تنحفظ إضافاتك في حسابك وما تنحذف أبدًا.";return}
- try{const r=await fetch(SB+"/rest/v1/torbox_vaults?select=addons&user_id=eq."+sbSession.user_id,{headers:{apikey:SBK,Authorization:"Bearer "+token}});
-  const rows=await r.json().catch(()=>[]);
-  const server=rows[0]?.addons||[];
-  if(server.length){const merged=[...server];
-   for(const a of addons||[])if(!merged.some(x=>x.url===a.url))merged.push(a);
-   addons=merged;store.set("tbx.addons",addons);
-   if(merged.length!==server.length)await syncPush(token);
-  }else if((addons||[]).length)await syncPush(token);
-  $("syncNote").textContent="إضافاتك محفوظة في حسابك الخادمي ("+(sbSession.email||"")+") وتتزامن تلقائيًا.";
- }catch{$("syncNote").textContent="تعذّرت مزامنة الإضافات مع حسابك الآن؛ نسختك على الجهاز محفوظة."}}
-async function syncPush(token){
- token=token||await sbToken();if(!token)return;
- try{await fetch(SB+"/rest/v1/torbox_vaults?user_id=eq."+sbSession.user_id,{method:"PATCH",
-  headers:{apikey:SBK,Authorization:"Bearer "+token,"Content-Type":"application/json",Prefer:"return=minimal"},
-  body:JSON.stringify({addons:addons||[],updated_at:new Date().toISOString()})})}catch{}}
+ if(!token){syncNote("إضافاتك محفوظة على هذا الجهاز. سجّل دخولك بحسابك الخادمي من أيقونة الحساب عشان تنحفظ إضافاتك في حسابك وما تنحذف أبدًا.");return}
+ try{const server=await readServerAddons(token);
+  if(server===null){syncNote("إضافاتك محفوظة على هذا الجهاز.");return}
+  const merged=unionAddons(server,addons||[]);
+  addons=merged;saveAddons();
+  if(merged.some(a=>!server.some(x=>x.url===a.url)))await syncPush(token);
+  syncNote("إضافاتك محفوظة في حسابك الخادمي ("+(sbSession.email||"")+") وتتزامن تلقائيًا.");
+ }catch{syncNote("تعذّرت مزامنة الإضافات مع حسابك الآن؛ نسختك على الجهاز محفوظة.")}}
 async function installAddon(url,quiet){
  url=url.trim().replace(/^stremio:\/\//,"https://");
  if(!/^https:\/\//i.test(url))throw Error("الصق رابط https ينتهي بـ manifest.json");
  if(!/manifest\.json($|\?)/.test(url))url=url.replace(/\/?$/,"/manifest.json");
  const m=await fetchJSON(url);
  if(!m||!m.name||!m.resources)throw Error("هذا الرابط ليس إضافة Stremio صالحة");
+ addonsDeleted=addonsDeleted.filter(u=>u!==url);store.set("tbx.addonsDeleted",addonsDeleted);
  addons=(addons||[]).filter(a=>a.url!==url);addons.push({url,manifest:m});
- store.set("tbx.addons",addons);await syncPush();renderInstalled();loadRows();
+ saveAddons();await syncPush();renderInstalled();loadRows();
  if(!quiet)toast("تم تثبيت "+m.name);return m}
 async function updateAddons(manual){
  let changed=0;
  for(const a of addons||[]){try{const m=await fetchJSON(a.url);
   if(JSON.stringify(m)!==JSON.stringify(a.manifest)){a.manifest=m;changed++}}catch{}}
- if(changed){store.set("tbx.addons",addons);await syncPush();renderInstalled();loadRows()}
+ if(changed){saveAddons();await syncPush();renderInstalled();loadRows()}
  if(manual)toast(changed?"تم تحديث "+changed+" إضافة":"إضافاتك محدّثة");
  return changed}
+async function deleteAddon(a){
+ if(!addonsDeleted.includes(a.url)){addonsDeleted.push(a.url);store.set("tbx.addonsDeleted",addonsDeleted)}
+ addons=(addons||[]).filter(x=>x!==a&&x.url!==a.url);
+ saveAddons();await syncPush(null,{deletedUrl:a.url});renderInstalled();loadRows()}
 function renderInstalled(){
  $("installedAddons").replaceChildren(...(addons||[]).map(a=>
   el("div",{className:"addonRow"},el("div",{},el("b",{textContent:a.manifest.name}),
    el("small",{textContent:(a.manifest.version?"v"+a.manifest.version+" · ":"")+resNames(a.manifest).join(" · ")})),
-   el("button",{type:"button",textContent:"حذف",onclick:async()=>{addons=addons.filter(x=>x!==a);store.set("tbx.addons",addons);await syncPush();renderInstalled();loadRows()}}))))}
+   el("button",{type:"button",textContent:"حذف",onclick:()=>deleteAddon(a)}))))}
 function allCatalogs(){return(addons||[]).flatMap(a=>(a.manifest.catalogs||[])
  .filter(c=>!(c.extraRequired||[]).length&&!(c.extra||[]).some(e=>e.isRequired))
  .map(c=>({addon:a,cat:c})))}
