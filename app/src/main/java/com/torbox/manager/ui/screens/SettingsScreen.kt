@@ -1,0 +1,263 @@
+package com.torbox.manager.ui.screens
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CleaningServices
+import androidx.compose.material.icons.filled.Key
+import androidx.compose.material.icons.filled.Logout
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.torbox.manager.data.local.ThemeMode
+import com.torbox.manager.ui.AppViewModel
+import com.torbox.manager.ui.Chip
+import com.torbox.manager.ui.GhostButton
+import com.torbox.manager.ui.PremiumCard
+import com.torbox.manager.ui.SectionHeader
+import com.torbox.manager.ui.UiState
+import com.torbox.manager.util.formatDate
+
+@Composable
+fun SettingsScreen(state: UiState, viewModel: AppViewModel) {
+    val refreshSeconds by viewModel.refreshSeconds.collectAsState()
+    val themeMode by viewModel.themeMode.collectAsState()
+    val notificationsEnabled by viewModel.notificationsEnabled.collectAsState()
+    var confirmDisconnect by remember { mutableStateOf(false) }
+    var confirmClearCache by remember { mutableStateOf(false) }
+
+    LazyColumn(
+        Modifier.fillMaxSize().padding(horizontal = 20.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item {
+            Spacer(Modifier.height(18.dp))
+            Text(
+                "Settings",
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.Black
+            )
+            Spacer(Modifier.height(16.dp))
+            PremiumCard(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(20.dp)) {
+                    Text(
+                        state.user?.email ?: "TorBox account",
+                        style = MaterialTheme.typography.titleLarge
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "${state.user?.planName ?: "—"} plan" +
+                            (state.user?.premiumExpiresAt?.let {
+                                " · premium until ${formatDate(it)}"
+                            } ?: ""),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        "Connected · API key encrypted with Android Keystore on this device",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+            }
+        }
+
+        item { SectionHeader("Appearance") }
+        item {
+            PremiumCard(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(20.dp)) {
+                    Text("Theme", style = MaterialTheme.typography.titleMedium)
+                    Spacer(Modifier.height(12.dp))
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(
+                            listOf(
+                                ThemeMode.DARK to "Emerald dark",
+                                ThemeMode.AMOLED to "AMOLED black",
+                                ThemeMode.LIGHT to "Light"
+                            )
+                        ) { (mode, label) ->
+                            Chip(label, themeMode == mode) { viewModel.setThemeMode(mode) }
+                        }
+                    }
+                }
+            }
+        }
+
+        item { SectionHeader("Downloads") }
+        item {
+            PremiumCard(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(20.dp)) {
+                    Text("Auto-refresh while downloading", style = MaterialTheme.typography.titleMedium)
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "Progress, speed and ETA update automatically at this interval.",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(listOf(0 to "Off", 15 to "15s", 30 to "30s", 60 to "60s")) { (seconds, label) ->
+                            Chip(label, refreshSeconds == seconds) {
+                                viewModel.setRefreshSeconds(seconds)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        item { SectionHeader("Notifications") }
+        item {
+            PremiumCard(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(20.dp)) {
+                    ToggleRow("TorBox notification feed", notificationsEnabled) {
+                        viewModel.setNotificationsEnabled(it)
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    GhostButton(
+                        "Send test notification",
+                        onClick = { viewModel.testNotification() },
+                        icon = Icons.Filled.Notifications,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            }
+        }
+
+        item { SectionHeader("Storage") }
+        item {
+            PremiumCard(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(20.dp)) {
+                    Text(
+                        "Local cache keeps an offline snapshot of your library, " +
+                            "plus favorites and categories. Clearing it does not touch your TorBox account.",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    Spacer(Modifier.height(14.dp))
+                    GhostButton(
+                        "Clear local cache",
+                        onClick = { confirmClearCache = true },
+                        icon = Icons.Filled.CleaningServices,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            }
+        }
+
+        item { SectionHeader("Account") }
+        item {
+            PremiumCard(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(20.dp)) {
+                    GhostButton(
+                        "Change API key / disconnect",
+                        onClick = { confirmDisconnect = true },
+                        icon = Icons.Filled.Logout,
+                        danger = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    Row {
+                        Text(
+                            "Disconnecting removes the encrypted key from this device. " +
+                                "Reconnect any time with the same or a new key.",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                }
+            }
+        }
+
+        item { SectionHeader("About") }
+        item {
+            PremiumCard(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(20.dp)) {
+                    Text("Torbox Manager 1.0.0", style = MaterialTheme.typography.titleMedium)
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        "Native Android app (Kotlin + Jetpack Compose) using the official " +
+                            "TorBox API at api.torbox.app. TorBox has no pause operation and no " +
+                            "poster/watchlist API, so favorites, categories and cover art are local. " +
+                            "Download links from TorBox expire after a few hours.",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    Row {
+                        androidx.compose.material3.Icon(
+                            Icons.Filled.Key, contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(Modifier.padding(horizontal = 5.dp))
+                        Text(
+                            "Your API key is never logged or uploaded anywhere except TorBox.",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(110.dp))
+        }
+    }
+
+    if (confirmDisconnect) {
+        AlertDialog(
+            onDismissRequest = { confirmDisconnect = false },
+            title = { Text("Disconnect account?") },
+            text = {
+                Text(
+                    "The encrypted API key will be removed from this device. " +
+                        "Your TorBox account and downloads are not affected."
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmDisconnect = false
+                    viewModel.disconnect()
+                }) { Text("Disconnect") }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmDisconnect = false }) { Text("Cancel") }
+            }
+        )
+    }
+    if (confirmClearCache) {
+        AlertDialog(
+            onDismissRequest = { confirmClearCache = false },
+            title = { Text("Clear local cache?") },
+            text = { Text("The offline library snapshot will be deleted. Favorites and categories stay.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmClearCache = false
+                    viewModel.clearCache()
+                }) { Text("Clear") }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmClearCache = false }) { Text("Cancel") }
+            }
+        )
+    }
+}

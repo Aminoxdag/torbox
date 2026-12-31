@@ -1,0 +1,304 @@
+package com.torbox.manager
+
+import android.content.Intent
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.VideoLibrary
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import com.torbox.manager.data.api.DownloadItem
+import com.torbox.manager.ui.AppViewModel
+import com.torbox.manager.ui.GradientBackground
+import com.torbox.manager.ui.screens.AuthScreen
+import com.torbox.manager.ui.screens.DetailScreen
+import com.torbox.manager.ui.screens.DownloadsScreen
+import com.torbox.manager.ui.screens.HomeScreen
+import com.torbox.manager.ui.screens.LibraryScreen
+import com.torbox.manager.ui.screens.SearchScreen
+import com.torbox.manager.ui.screens.SettingsScreen
+import com.torbox.manager.ui.theme.TorboxColors
+import com.torbox.manager.ui.theme.TorboxManagerTheme
+
+class MainActivity : ComponentActivity() {
+
+    private var pendingMagnet by mutableStateOf<String?>(null)
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        pendingMagnet = intent?.dataString?.takeIf { it.startsWith("magnet:") }
+        val container = (application as TorboxApp).container
+        setContent {
+            val viewModel: AppViewModel = viewModel(factory = AppViewModel.factory(container))
+            val themeMode by viewModel.themeMode.collectAsState()
+            TorboxManagerTheme(themeMode) {
+                AppRoot(viewModel, pendingMagnet) { pendingMagnet = null }
+            }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        pendingMagnet = intent.dataString?.takeIf { it.startsWith("magnet:") }
+    }
+}
+
+private enum class Tab(val route: String, val label: String, val icon: ImageVector) {
+    HOME("home", "Home", Icons.Filled.Home),
+    LIBRARY("library", "Library", Icons.Filled.VideoLibrary),
+    DOWNLOADS("downloads", "Downloads", Icons.Filled.Download),
+    SEARCH("search", "Search", Icons.Filled.Search),
+    SETTINGS("settings", "Settings", Icons.Filled.Settings)
+}
+
+@Composable
+private fun AppRoot(
+    viewModel: AppViewModel,
+    pendingMagnet: String?,
+    onMagnetConsumed: () -> Unit
+) {
+    val state by viewModel.state.collectAsState()
+    val snackbar = remember { SnackbarHostState() }
+    var selectedItem by remember { mutableStateOf<DownloadItem?>(null) }
+    var showAdd by remember { mutableStateOf(false) }
+
+    // Keep the detail screen in sync with refreshed data.
+    LaunchedEffect(state.items) {
+        selectedItem?.let { current ->
+            state.items.firstOrNull { it.key == current.key }?.let { selectedItem = it }
+        }
+    }
+
+    LaunchedEffect(state.error) {
+        state.error?.let {
+            if (state.connected) snackbar.showSnackbar(it)
+            viewModel.consumeError()
+        }
+    }
+    LaunchedEffect(state.message) {
+        state.message?.let {
+            snackbar.showSnackbar(it)
+            viewModel.consumeMessage()
+        }
+    }
+    LaunchedEffect(pendingMagnet, state.connected) {
+        val magnet = pendingMagnet
+        if (magnet != null && state.connected) {
+            viewModel.addMagnet(magnet, asQueued = false, onlyCached = false) {}
+            onMagnetConsumed()
+        }
+    }
+
+    GradientBackground {
+        Scaffold(
+            containerColor = Color.Transparent,
+            snackbarHost = { SnackbarHost(snackbar) }
+        ) { padding ->
+            Box(Modifier.fillMaxSize().padding(padding)) {
+                when {
+                    state.checkingSession -> Splash()
+                    !state.connected -> AuthScreen(
+                        connecting = state.connecting,
+                        error = state.error,
+                        onConnect = { viewModel.connect(it) }
+                    )
+                    selectedItem != null -> DetailScreen(
+                        item = selectedItem!!,
+                        viewModel = viewModel,
+                        onBack = { selectedItem = null }
+                    )
+                    else -> MainTabs(
+                        viewModel = viewModel,
+                        showAdd = showAdd,
+                        onShowAddChange = { showAdd = it },
+                        onOpenItem = { selectedItem = it }
+                    )
+                }
+                if (state.loading && state.connected && selectedItem == null) {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator(color = TorboxColors.Primary)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Splash() {
+    Column(
+        Modifier.fillMaxSize(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Box(
+            Modifier.size(88.dp).clip(RoundedCornerShape(26.dp))
+                .background(TorboxColors.Primary),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                "T", color = Color(0xFF032117),
+                style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Black
+            )
+        }
+        Spacer(Modifier.height(22.dp))
+        Text("Torbox Manager", style = MaterialTheme.typography.headlineSmall)
+        Spacer(Modifier.height(18.dp))
+        CircularProgressIndicator(color = TorboxColors.Primary)
+    }
+}
+
+@Composable
+private fun MainTabs(
+    viewModel: AppViewModel,
+    showAdd: Boolean,
+    onShowAddChange: (Boolean) -> Unit,
+    onOpenItem: (DownloadItem) -> Unit
+) {
+    val state by viewModel.state.collectAsState()
+    val navController = rememberNavController()
+    val backStack by navController.currentBackStackEntryAsState()
+    val currentRoute = backStack?.destination?.route ?: Tab.HOME.route
+
+    fun go(tab: Tab) {
+        navController.navigate(tab.route) {
+            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+            launchSingleTop = true
+            restoreState = true
+        }
+    }
+
+    Box(Modifier.fillMaxSize()) {
+        NavHost(
+            navController = navController,
+            startDestination = Tab.HOME.route,
+            modifier = Modifier.fillMaxSize()
+        ) {
+            composable(Tab.HOME.route) {
+                HomeScreen(
+                    state = state,
+                    viewModel = viewModel,
+                    onOpenItem = onOpenItem,
+                    onAdd = {
+                        go(Tab.DOWNLOADS)
+                        onShowAddChange(true)
+                    },
+                    onOpenLibrary = { go(Tab.LIBRARY) },
+                    onOpenDownloads = { go(Tab.DOWNLOADS) }
+                )
+            }
+            composable(Tab.LIBRARY.route) { LibraryScreen(state, viewModel, onOpenItem) }
+            composable(Tab.DOWNLOADS.route) {
+                DownloadsScreen(state, viewModel, showAdd, onShowAddChange, onOpenItem)
+            }
+            composable(Tab.SEARCH.route) { SearchScreen(state, viewModel, onOpenItem) }
+            composable(Tab.SETTINGS.route) { SettingsScreen(state, viewModel) }
+        }
+
+        // Floating premium bottom navigation
+        Row(
+            Modifier
+                .align(Alignment.BottomCenter)
+                .padding(horizontal = 16.dp, vertical = 14.dp)
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(28.dp))
+                .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.96f))
+                .border(
+                    1.dp,
+                    MaterialTheme.colorScheme.outline.copy(alpha = 0.6f),
+                    RoundedCornerShape(28.dp)
+                )
+                .padding(horizontal = 8.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Tab.entries.forEach { tab ->
+                val selected = currentRoute == tab.route
+                Column(
+                    Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(
+                            if (selected) TorboxColors.Primary.copy(alpha = 0.16f)
+                            else Color.Transparent
+                        )
+                        .clickable { go(tab) }
+                        .padding(vertical = 7.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Box(contentAlignment = Alignment.TopEnd) {
+                        Icon(
+                            tab.icon,
+                            contentDescription = tab.label,
+                            tint = if (selected) TorboxColors.Primary
+                            else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(23.dp)
+                        )
+                        if (tab == Tab.DOWNLOADS &&
+                            state.items.any { it.isDownloading }
+                        ) {
+                            Box(
+                                Modifier.size(8.dp).clip(CircleShape)
+                                    .background(TorboxColors.Primary)
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(3.dp))
+                    Text(
+                        tab.label,
+                        color = if (selected) TorboxColors.Primary
+                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.labelSmall
+                    )
+                }
+            }
+        }
+    }
+}
