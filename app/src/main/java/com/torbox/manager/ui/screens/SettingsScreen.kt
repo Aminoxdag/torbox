@@ -20,6 +20,10 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.foundation.shape.RoundedCornerShape
+import com.torbox.manager.ui.PrimaryButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -44,6 +48,10 @@ import com.torbox.manager.util.formatDate
 fun SettingsScreen(state: UiState, viewModel: AppViewModel) {
     val strings = LocalStrings.current
     val language by viewModel.language.collectAsState()
+    val serverEmail by viewModel.serverEmail.collectAsState()
+    val arabic = language == AppLanguage.ARABIC
+    var linkEmail by remember { mutableStateOf("") }
+    var linkPassword by remember { mutableStateOf("") }
     val refreshSeconds by viewModel.refreshSeconds.collectAsState()
     val themeMode by viewModel.themeMode.collectAsState()
     val notificationsEnabled by viewModel.notificationsEnabled.collectAsState()
@@ -207,11 +215,84 @@ fun SettingsScreen(state: UiState, viewModel: AppViewModel) {
             }
         }
 
+        item { SectionHeader(if (arabic) "الحساب الخادمي" else "Server account") }
+        item {
+            PremiumCard(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(20.dp)) {
+                    if (serverEmail != null) {
+                        Text(
+                            if (arabic) "مربوط: $serverEmail" else "Linked: $serverEmail",
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            if (arabic)
+                                "مفتاح TorBox محفوظ مشفّرًا في حسابك. لو حذفت التطبيق ورجعت، سجّل دخولك ويرجع كل شيء."
+                            else
+                                "Your TorBox key is stored encrypted in your account. Reinstall anytime and sign in to restore it.",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                        Spacer(Modifier.height(14.dp))
+                        GhostButton(
+                            if (arabic) "تسجيل خروج الحساب الخادمي" else "Sign out server account",
+                            onClick = { viewModel.serverSignOut() },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    } else {
+                        Text(
+                            if (arabic)
+                                "اربط مفتاحك بحساب خادمي (نفس حساب مواقعك) عشان يرجع تلقائيًا لو حذفت التطبيق أو غيّرت جوالك."
+                            else
+                                "Link your key to a server account (same as your websites) so it restores automatically after reinstalling.",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                        Spacer(Modifier.height(14.dp))
+                        OutlinedTextField(
+                            value = linkEmail,
+                            onValueChange = { linkEmail = it },
+                            label = { Text(if (arabic) "الإيميل" else "Email") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(16.dp)
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        OutlinedTextField(
+                            value = linkPassword,
+                            onValueChange = { linkPassword = it },
+                            label = { Text(if (arabic) "كلمة المرور" else "Password") },
+                            singleLine = true,
+                            visualTransformation = PasswordVisualTransformation(),
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(16.dp)
+                        )
+                        Spacer(Modifier.height(14.dp))
+                        PrimaryButton(
+                            text = if (arabic) "ربط الحساب وحفظ المفتاح" else "Link account & save key",
+                            onClick = {
+                                viewModel.linkServerAccount(linkEmail, linkPassword, false)
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            enabled = linkEmail.isNotBlank() && linkPassword.isNotBlank()
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        GhostButton(
+                            if (arabic) "إنشاء حساب خادمي جديد وربطه" else "Create server account & link",
+                            onClick = {
+                                viewModel.linkServerAccount(linkEmail, linkPassword, true)
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                }
+            }
+        }
         item { SectionHeader(strings.about) }
         item {
             PremiumCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(20.dp)) {
-                    Text("Torbox Manager 1.1.0", style = MaterialTheme.typography.titleMedium)
+                    Text("Torbox Manager 1.2.0", style = MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.height(6.dp))
                     Text(
                         "Native Android app (Kotlin + Jetpack Compose) using the official " +

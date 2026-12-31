@@ -49,6 +49,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -479,7 +480,10 @@ private fun DetailRow(label: String, value: String) {
         Spacer(Modifier.width(16.dp))
         Text(
             value,
-            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+            style = MaterialTheme.typography.bodyMedium.copy(
+                textDirection = TextDirection.ContentOrLtr
+            ),
             fontWeight = FontWeight.SemiBold,
             modifier = Modifier.weight(1.4f)
         )

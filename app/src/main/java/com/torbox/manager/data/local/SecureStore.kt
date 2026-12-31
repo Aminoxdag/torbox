@@ -36,6 +36,9 @@ class SecureStore(private val context: Context) {
         val THEME = stringPreferencesKey("theme_mode")
         val NOTIFICATIONS = booleanPreferencesKey("notifications_enabled")
         val LANGUAGE = stringPreferencesKey("app_language")
+        val SERVER_EMAIL = stringPreferencesKey("server_email")
+        val SERVER_REFRESH_CIPHER = stringPreferencesKey("server_refresh_cipher")
+        val SERVER_REFRESH_IV = stringPreferencesKey("server_refresh_iv")
     }
 
     val refreshSeconds: Flow<Int> = context.dataStore.data.map { it[Keys.REFRESH_SECONDS] ?: 30 }
@@ -81,6 +84,47 @@ class SecureStore(private val context: Context) {
             )
             String(cipher.doFinal(Base64.decode(cipherText, Base64.NO_WRAP)), Charsets.UTF_8)
         }.getOrNull()
+    }
+
+    val serverEmail: Flow<String?> =
+        context.dataStore.data.map { it[Keys.SERVER_EMAIL] }
+
+    suspend fun saveServerSession(email: String?, refreshToken: String) {
+        val cipher = Cipher.getInstance(TRANSFORMATION)
+        cipher.init(Cipher.ENCRYPT_MODE, secretKey())
+        val encrypted = cipher.doFinal(refreshToken.toByteArray(Charsets.UTF_8))
+        context.dataStore.edit {
+            if (email != null) it[Keys.SERVER_EMAIL] = email
+            it[Keys.SERVER_REFRESH_CIPHER] =
+                Base64.encodeToString(encrypted, Base64.NO_WRAP)
+            it[Keys.SERVER_REFRESH_IV] =
+                Base64.encodeToString(cipher.iv, Base64.NO_WRAP)
+        }
+    }
+
+    suspend fun serverRefreshToken(): String? {
+        val prefs = context.dataStore.data.first()
+        val cipherText = prefs[Keys.SERVER_REFRESH_CIPHER] ?: return null
+        val iv = prefs[Keys.SERVER_REFRESH_IV] ?: return null
+        return try {
+            val cipher = Cipher.getInstance(TRANSFORMATION)
+            cipher.init(
+                Cipher.DECRYPT_MODE, secretKey(),
+                GCMParameterSpec(128, Base64.decode(iv, Base64.DEFAULT))
+            )
+            String(
+                cipher.doFinal(Base64.decode(cipherText, Base64.DEFAULT)),
+                Charsets.UTF_8
+            )
+        } catch (_: Exception) { null }
+    }
+
+    suspend fun clearServerSession() {
+        context.dataStore.edit {
+            it.remove(Keys.SERVER_EMAIL)
+            it.remove(Keys.SERVER_REFRESH_CIPHER)
+            it.remove(Keys.SERVER_REFRESH_IV)
+        }
     }
 
     suspend fun clearApiKey() {

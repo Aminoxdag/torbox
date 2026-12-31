@@ -141,6 +141,176 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
         }
     }
 
+    val serverEmail: StateFlow<String?> =
+        store.serverEmail.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    private fun serverError(message: String) {
+        _state.update { it.copy(connecting = false, error = message) }
+    }
+
+    /** Sign in to the server account and restore the TorBox key from its vault. */
+    fun serverSignIn(email: String, password: String) {
+        if (email.isBlank() || password.isBlank()) {
+            serverError("اكتب الإيميل وكلمة المرور."); return
+        }
+        viewModelScope.launch {
+            _state.update { it.copy(connecting = true, error = null) }
+            when (val session = SupabaseVault.signIn(email.trim(), password)) {
+                is SupabaseVault.Result.Err -> serverError(session.message)
+                is SupabaseVault.Result.Ok -> restoreFromVault(session.value, password)
+            }
+        }
+    }
+
+    /** Create a server account and link the given TorBox key to it. */
+    fun serverSignUp(email: String, password: String, apiKey: String) {
+        if (email.isBlank() || password.length < 8) {
+            serverError("اكتب الإيميل وكلمة مرور من 8 أحرف على الأقل."); return
+        }
+        if (apiKey.isBlank()) {
+            serverError("الصق مفتاح TorBox API لربطه بالحساب."); return
+        }
+        viewModelScope.launch {
+            _state.update { it.copy(connecting = true, error = null) }
+            when (val session = SupabaseVault.signUp(email.trim(), password)) {
+                is SupabaseVault.Result.Err -> serverError(session.message)
+                is SupabaseVault.Result.Ok -> {
+                    val value = session.value
+                    if (value == null) {
+                        serverError("تم إنشاء الحساب. أكّد إيميلك من رسالة التأكيد ثم سجّل الدخول.")
+                    } else {
+                        uploadVaultAndConnect(value, password, apiKey.trim())
+                    }
+                }
+            }
+        }
+    }
+
+    /** Link the currently connected TorBox key to a server account. */
+    fun linkServerAccount(email: String, password: String, createAccount: Boolean) {
+        val key = container.apiKey
+        if (key.isNullOrBlank()) {
+            serverError("اربط مفتاح TorBox أولًا."); return
+        }
+        if (createAccount) serverSignUp(email, password, key)
+        else viewModelScope.launch {
+            _state.update { it.copy(connecting = true, error = null) }
+            when (val session = SupabaseVault.signIn(email.trim(), password)) {
+                is SupabaseVault.Result.Err -> serverError(session.message)
+                is SupabaseVault.Result.Ok ->
+                    uploadVaultAndConnect(session.value, password, key)
+            }
+        }
+    }
+
+    /** Google OAuth callback (deep link): restore or link automatically. */
+    fun googleCallback(accessToken: String, refreshToken: String) {
+        viewModelScope.launch {
+            _state.update { it.copy(connecting = true, error = null) }
+            when (val user = SupabaseVault.userFromAccessToken(accessToken)) {
+                is SupabaseVault.Result.Err -> serverError(user.message)
+                is SupabaseVault.Result.Ok -> {
+                    val session = user.value.copy(refreshToken = refreshToken)
+                    store.saveServerSession(session.email, refreshToken)
+                    when (val vault = SupabaseVault.fetchVault(session)) {
+                        is SupabaseVault.Result.Err -> serverError(vault.message)
+                        is SupabaseVault.Result.Ok -> {
+                            val existing = vault.value
+                            val currentKey = container.apiKey
+                            when {
+                                existing != null && SupabaseVault.isGoogleVault(existing) -> {
+                                    try {
+                                        val key = SupabaseVault.decryptGoogleVault(
+                                            session.userId, existing
+                                        )
+                                        _state.update { it.copy(connecting = false) }
+                                        connect(key)
+                                    } catch (_: Exception) {
+                                        serverError("تعذّر فك خزنة الحساب.")
+                                    }
+                                }
+                                existing != null -> serverError(
+                                    "خزنة هذا الحساب محمية بكلمة مرور. سجّل دخولك بالإيميل وكلمة المرور مرة واحدة لاسترجاعها."
+                                )
+                                !currentKey.isNullOrBlank() -> {
+                                    when (val up = SupabaseVault.uploadVault(
+                                        session,
+                                        SupabaseVault.encryptVaultForGoogle(
+                                            session.userId, currentKey
+                                        )
+                                    )) {
+                                        is SupabaseVault.Result.Err -> serverError(up.message)
+                                        is SupabaseVault.Result.Ok ->
+                                            _state.update {
+                                                it.copy(
+                                                    connecting = false,
+                                                    message = "تم ربط حساب Google — مفتاحك محفوظ الآن."
+                                                )
+                                            }
+                                    }
+                                }
+                                else -> serverError(
+                                    "سجّلت دخولك بـGoogle. الصق مفتاح TorBox مرة واحدة وسيُحفظ في حسابك."
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    fun serverSignOut() {
+        viewModelScope.launch { store.clearServerSession() }
+    }
+
+    private suspend fun restoreFromVault(
+        session: SupabaseVault.Session, password: String
+    ) {
+        when (val vault = SupabaseVault.fetchVault(session)) {
+            is SupabaseVault.Result.Err -> serverError(vault.message)
+            is SupabaseVault.Result.Ok -> {
+                val existing = vault.value
+                if (existing == null) {
+                    serverError("لا توجد خزنة مربوطة بهذا الحساب بعد.")
+                    return
+                }
+                val key = try {
+                    if (SupabaseVault.isGoogleVault(existing)) {
+                        SupabaseVault.decryptGoogleVault(session.userId, existing)
+                    } else {
+                        SupabaseVault.decryptVault(password, existing)
+                    }
+                } catch (_: Exception) {
+                    serverError("كلمة المرور غير صحيحة."); return
+                }
+                store.saveServerSession(session.email, session.refreshToken)
+                _state.update { it.copy(connecting = false) }
+                connect(key)
+            }
+        }
+    }
+
+    private suspend fun uploadVaultAndConnect(
+        session: SupabaseVault.Session, password: String, apiKey: String
+    ) {
+        when (val up = SupabaseVault.uploadVault(
+            session, SupabaseVault.encryptVault(password, apiKey)
+        )) {
+            is SupabaseVault.Result.Err -> serverError(up.message)
+            is SupabaseVault.Result.Ok -> {
+                store.saveServerSession(session.email, session.refreshToken)
+                _state.update {
+                    it.copy(
+                        connecting = false,
+                        message = "تم ربط حسابك الخادمي — مفتاحك محفوظ ومشفّر."
+                    )
+                }
+                if (!_state.value.connected) connect(apiKey)
+            }
+        }
+    }
+
     fun disconnect() {
         viewModelScope.launch {
             autoRefreshJob?.cancel()
@@ -254,13 +424,23 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
             }
         }
 
-    suspend fun streamUrl(item: DownloadItem, fileId: Int?): String? =
+    /**
+     * Playable URL for the in-app/external player. TorBox HLS web streaming
+     * is plan-gated (Essential returns "not allowed to use web streaming"),
+     * while the direct CDN download link plays fine — same as the official
+     * web player and the test/movies sites. Try HLS silently, fall back to
+     * the direct link.
+     */
+    suspend fun streamUrl(item: DownloadItem, fileId: Int?): String? {
         when (val result = repository.stream(item, fileId)) {
-            is ApiResult.Success -> result.data.hlsUrl ?: result.data.webdavUrl
-            is ApiResult.Failure -> {
-                _state.update { it.copy(error = result.message) }; null
+            is ApiResult.Success -> {
+                val url = result.data.hlsUrl ?: result.data.webdavUrl
+                if (url != null) return url
             }
+            is ApiResult.Failure -> Unit // fall through to the direct link
         }
+        return downloadLink(item, fileId)
+    }
 
     fun toggleFavorite(item: DownloadItem) {
         viewModelScope.launch {

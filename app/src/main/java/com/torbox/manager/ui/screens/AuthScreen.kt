@@ -50,8 +50,13 @@ import com.torbox.manager.ui.theme.TorboxColors
 fun AuthScreen(
     connecting: Boolean,
     error: String?,
-    onConnect: (String) -> Unit
+    onConnect: (String) -> Unit,
+    onServerSignIn: (String, String) -> Unit = { _, _ -> },
+    onServerSignUp: (String, String, String) -> Unit = { _, _, _ -> }
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var serverEmail by remember { mutableStateOf("") }
+    var serverPassword by remember { mutableStateOf("") }
     val strings = LocalStrings.current
     val arabic = LocalAppLanguage.current == AppLanguage.ARABIC
     var apiKey by remember { mutableStateOf("") }
@@ -140,6 +145,71 @@ fun AuthScreen(
                     icon = Icons.Filled.Lock,
                     loading = connecting,
                     enabled = apiKey.isNotBlank()
+                )
+            }
+        }
+        Spacer(Modifier.height(18.dp))
+        PremiumCard(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(22.dp)) {
+                Text(
+                    if (arabic) "حساب خادمي — يفتح من أي جهاز" else "Server account — restore anywhere",
+                    style = MaterialTheme.typography.titleLarge
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    if (arabic)
+                        "سجّل دخولك بحسابك الخادمي (نفس حساب مواقعك) ويرجع مفتاح TorBox تلقائيًا، حتى لو حذفت التطبيق. المفتاح محفوظ مشفّرًا بكلمة مرورك."
+                    else
+                        "Sign in with your server account (same as your websites) and your TorBox key is restored automatically, even after reinstalling. It is stored encrypted with your password.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodyMedium
+                )
+                Spacer(Modifier.height(16.dp))
+                OutlinedTextField(
+                    value = serverEmail,
+                    onValueChange = { serverEmail = it },
+                    label = { Text(if (arabic) "الإيميل" else "Email") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp)
+                )
+                Spacer(Modifier.height(10.dp))
+                OutlinedTextField(
+                    value = serverPassword,
+                    onValueChange = { serverPassword = it },
+                    label = { Text(if (arabic) "كلمة المرور" else "Password") },
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp)
+                )
+                Spacer(Modifier.height(16.dp))
+                PrimaryButton(
+                    text = if (arabic) "تسجيل الدخول واسترجاع المفتاح" else "Sign in & restore key",
+                    onClick = { onServerSignIn(serverEmail, serverPassword) },
+                    modifier = Modifier.fillMaxWidth(),
+                    loading = connecting,
+                    enabled = serverEmail.isNotBlank() && serverPassword.isNotBlank()
+                )
+                Spacer(Modifier.height(10.dp))
+                com.torbox.manager.ui.GhostButton(
+                    text = if (arabic) "إنشاء حساب وربط المفتاح اللي فوق" else "Create account & link key above",
+                    onClick = { onServerSignUp(serverEmail, serverPassword, apiKey) },
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(Modifier.height(10.dp))
+                com.torbox.manager.ui.GhostButton(
+                    text = if (arabic) "تسجيل الدخول بـ Google" else "Sign in with Google",
+                    onClick = {
+                        val intent = android.content.Intent(
+                            android.content.Intent.ACTION_VIEW,
+                            android.net.Uri.parse(
+                                com.torbox.manager.data.SupabaseVault.googleAuthorizeUrl()
+                            )
+                        )
+                        context.startActivity(intent)
+                    },
+                    modifier = Modifier.fillMaxWidth()
                 )
             }
         }

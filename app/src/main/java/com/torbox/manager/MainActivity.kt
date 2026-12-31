@@ -79,14 +79,18 @@ import com.torbox.manager.ui.theme.TorboxManagerTheme
 class MainActivity : ComponentActivity() {
 
     private var pendingMagnet by mutableStateOf<String?>(null)
+    private lateinit var viewModel: AppViewModel
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         pendingMagnet = intent?.dataString?.takeIf { it.startsWith("magnet:") }
         val container = (application as TorboxApp).container
+        viewModel = androidx.lifecycle.ViewModelProvider(
+            this, AppViewModel.factory(container)
+        )[AppViewModel::class.java]
+        handleAuthCallback(intent)
         setContent {
-            val viewModel: AppViewModel = viewModel(factory = AppViewModel.factory(container))
             val themeMode by viewModel.themeMode.collectAsState()
             val language by viewModel.language.collectAsState()
             TorboxManagerTheme(themeMode) {
@@ -109,9 +113,25 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun handleAuthCallback(intent: Intent?) {
+        val data = intent?.data ?: return
+        if (data.scheme != "torboxmanager") return
+        val fragment = data.fragment ?: return
+        val params = fragment.split("&").mapNotNull {
+            val parts = it.split("=", limit = 2)
+            if (parts.size == 2) parts[0] to android.net.Uri.decode(parts[1]) else null
+        }.toMap()
+        val access = params["access_token"]
+        val refresh = params["refresh_token"]
+        if (!access.isNullOrBlank() && !refresh.isNullOrBlank()) {
+            viewModel.googleCallback(access, refresh)
+        }
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         pendingMagnet = intent.dataString?.takeIf { it.startsWith("magnet:") }
+        handleAuthCallback(intent)
     }
 }
 
@@ -178,7 +198,11 @@ private fun AppRoot(
                     !state.connected -> AuthScreen(
                         connecting = state.connecting,
                         error = state.error,
-                        onConnect = { viewModel.connect(it) }
+                        onConnect = { viewModel.connect(it) },
+                        onServerSignIn = { email, pw -> viewModel.serverSignIn(email, pw) },
+                        onServerSignUp = { email, pw, key ->
+                            viewModel.serverSignUp(email, pw, key)
+                        }
                     )
                     selectedItem != null -> {
                         BackHandler { selectedItem = null }

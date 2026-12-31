@@ -8,12 +8,13 @@ import kotlin.math.ln
 import kotlin.math.pow
 
 fun formatBytes(bytes: Long): String {
-    if (bytes <= 0) return "0 B"
+    if (bytes <= 0) return "\u20660 B\u2069"
     val units = arrayOf("B", "KB", "MB", "GB", "TB", "PB")
     val digitGroups = (ln(bytes.toDouble()) / ln(1024.0)).toInt().coerceIn(0, units.lastIndex)
     val value = bytes / 1024.0.pow(digitGroups.toDouble())
-    return if (digitGroups == 0) "$bytes B"
+    val text = if (digitGroups == 0) "$bytes B"
     else String.format(Locale.US, "%.2f %s", value, units[digitGroups])
+    return "\u2066" + text + "\u2069"
 }
 
 fun formatSpeed(bytesPerSecond: Long): String =
@@ -40,11 +41,11 @@ private val dateTimeFormatter: DateTimeFormatter =
     DateTimeFormatter.ofPattern("d MMM yyyy · HH:mm", Locale.ENGLISH)
 
 fun formatDate(iso: String?): String = parseInstant(iso)?.let {
-    dateFormatter.format(it.atZone(ZoneId.systemDefault()))
+    "\u2066" + dateFormatter.format(it.atZone(ZoneId.systemDefault())) + "\u2069"
 } ?: "—"
 
 fun formatDateTime(iso: String?): String = parseInstant(iso)?.let {
-    dateTimeFormatter.format(it.atZone(ZoneId.systemDefault()))
+    "\u2066" + dateTimeFormatter.format(it.atZone(ZoneId.systemDefault())) + "\u2069"
 } ?: "—"
 
 fun relativeTime(iso: String?): String {
