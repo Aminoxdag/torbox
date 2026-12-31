@@ -30,6 +30,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.torbox.manager.data.local.ThemeMode
+import com.torbox.manager.ui.AppLanguage
+import com.torbox.manager.ui.LocalStrings
 import com.torbox.manager.ui.AppViewModel
 import com.torbox.manager.ui.Chip
 import com.torbox.manager.ui.GhostButton
@@ -40,6 +42,8 @@ import com.torbox.manager.util.formatDate
 
 @Composable
 fun SettingsScreen(state: UiState, viewModel: AppViewModel) {
+    val strings = LocalStrings.current
+    val language by viewModel.language.collectAsState()
     val refreshSeconds by viewModel.refreshSeconds.collectAsState()
     val themeMode by viewModel.themeMode.collectAsState()
     val notificationsEnabled by viewModel.notificationsEnabled.collectAsState()
@@ -53,7 +57,7 @@ fun SettingsScreen(state: UiState, viewModel: AppViewModel) {
         item {
             Spacer(Modifier.height(18.dp))
             Text(
-                "Settings",
+                strings.settings,
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Black
             )
@@ -83,32 +87,45 @@ fun SettingsScreen(state: UiState, viewModel: AppViewModel) {
             }
         }
 
-        item { SectionHeader("Appearance") }
+        item { SectionHeader(strings.appearance) }
         item {
             PremiumCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(20.dp)) {
-                    Text("Theme", style = MaterialTheme.typography.titleMedium)
+                    Text(strings.theme, style = MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.height(12.dp))
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         items(
                             listOf(
-                                ThemeMode.DARK to "Emerald dark",
-                                ThemeMode.AMOLED to "AMOLED black",
+                                ThemeMode.DARK to "Emerald",
+                                ThemeMode.AMOLED to "AMOLED",
                                 ThemeMode.LIGHT to "Light"
                             )
                         ) { (mode, label) ->
                             Chip(label, themeMode == mode) { viewModel.setThemeMode(mode) }
                         }
                     }
+                    Spacer(Modifier.height(18.dp))
+                    Text(strings.language, style = MaterialTheme.typography.titleMedium)
+                    Spacer(Modifier.height(12.dp))
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(
+                            listOf(
+                                AppLanguage.ARABIC to "العربية",
+                                AppLanguage.ENGLISH to "English"
+                            )
+                        ) { (lang, label) ->
+                            Chip(label, language == lang) { viewModel.setLanguage(lang) }
+                        }
+                    }
                 }
             }
         }
 
-        item { SectionHeader("Downloads") }
+        item { SectionHeader(strings.downloads) }
         item {
             PremiumCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(20.dp)) {
-                    Text("Auto-refresh while downloading", style = MaterialTheme.typography.titleMedium)
+                    Text(strings.refresh, style = MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.height(4.dp))
                     Text(
                         "Progress, speed and ETA update automatically at this interval.",
@@ -127,7 +144,7 @@ fun SettingsScreen(state: UiState, viewModel: AppViewModel) {
             }
         }
 
-        item { SectionHeader("Notifications") }
+        item { SectionHeader(strings.notifications) }
         item {
             PremiumCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(20.dp)) {
@@ -145,7 +162,7 @@ fun SettingsScreen(state: UiState, viewModel: AppViewModel) {
             }
         }
 
-        item { SectionHeader("Storage") }
+        item { SectionHeader(strings.storage) }
         item {
             PremiumCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(20.dp)) {
@@ -166,12 +183,12 @@ fun SettingsScreen(state: UiState, viewModel: AppViewModel) {
             }
         }
 
-        item { SectionHeader("Account") }
+        item { SectionHeader(strings.account) }
         item {
             PremiumCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(20.dp)) {
                     GhostButton(
-                        "Change API key / disconnect",
+                        strings.disconnect,
                         onClick = { confirmDisconnect = true },
                         icon = Icons.Filled.Logout,
                         danger = true,
@@ -190,11 +207,11 @@ fun SettingsScreen(state: UiState, viewModel: AppViewModel) {
             }
         }
 
-        item { SectionHeader("About") }
+        item { SectionHeader(strings.about) }
         item {
             PremiumCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(20.dp)) {
-                    Text("Torbox Manager 1.0.0", style = MaterialTheme.typography.titleMedium)
+                    Text("Torbox Manager 1.1.0", style = MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.height(6.dp))
                     Text(
                         "Native Android app (Kotlin + Jetpack Compose) using the official " +

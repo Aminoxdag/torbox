@@ -4,6 +4,7 @@ import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.BackHandler
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -32,8 +33,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -42,6 +45,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -55,12 +60,17 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.torbox.manager.data.api.DownloadItem
 import com.torbox.manager.ui.AppViewModel
+import com.torbox.manager.ui.AppLanguage
 import com.torbox.manager.ui.GradientBackground
+import com.torbox.manager.ui.LocalAppLanguage
+import com.torbox.manager.ui.LocalStrings
+import com.torbox.manager.ui.stringsFor
 import com.torbox.manager.ui.screens.AuthScreen
 import com.torbox.manager.ui.screens.DetailScreen
 import com.torbox.manager.ui.screens.DownloadsScreen
 import com.torbox.manager.ui.screens.HomeScreen
 import com.torbox.manager.ui.screens.LibraryScreen
+import com.torbox.manager.ui.screens.PlayerScreen
 import com.torbox.manager.ui.screens.SearchScreen
 import com.torbox.manager.ui.screens.SettingsScreen
 import com.torbox.manager.ui.theme.TorboxColors
@@ -78,8 +88,23 @@ class MainActivity : ComponentActivity() {
         setContent {
             val viewModel: AppViewModel = viewModel(factory = AppViewModel.factory(container))
             val themeMode by viewModel.themeMode.collectAsState()
+            val language by viewModel.language.collectAsState()
             TorboxManagerTheme(themeMode) {
-                AppRoot(viewModel, pendingMagnet) { pendingMagnet = null }
+                CompositionLocalProvider(
+                    LocalStrings provides stringsFor(language),
+                    LocalAppLanguage provides language,
+                    LocalLayoutDirection provides
+                        if (language == AppLanguage.ARABIC) LayoutDirection.Rtl
+                        else LayoutDirection.Ltr
+                ) {
+                    Surface(
+                        modifier = Modifier.fillMaxSize(),
+                        color = MaterialTheme.colorScheme.background,
+                        contentColor = MaterialTheme.colorScheme.onBackground
+                    ) {
+                        AppRoot(viewModel, pendingMagnet) { pendingMagnet = null }
+                    }
+                }
             }
         }
     }
@@ -90,12 +115,12 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private enum class Tab(val route: String, val label: String, val icon: ImageVector) {
-    HOME("home", "Home", Icons.Filled.Home),
-    LIBRARY("library", "Library", Icons.Filled.VideoLibrary),
-    DOWNLOADS("downloads", "Downloads", Icons.Filled.Download),
-    SEARCH("search", "Search", Icons.Filled.Search),
-    SETTINGS("settings", "Settings", Icons.Filled.Settings)
+private enum class Tab(val route: String, val icon: ImageVector) {
+    HOME("home", Icons.Filled.Home),
+    LIBRARY("library", Icons.Filled.VideoLibrary),
+    DOWNLOADS("downloads", Icons.Filled.Download),
+    SEARCH("search", Icons.Filled.Search),
+    SETTINGS("settings", Icons.Filled.Settings)
 }
 
 @Composable
@@ -107,6 +132,7 @@ private fun AppRoot(
     val state by viewModel.state.collectAsState()
     val snackbar = remember { SnackbarHostState() }
     var selectedItem by remember { mutableStateOf<DownloadItem?>(null) }
+    var playing by remember { mutableStateOf<Pair<String, String>?>(null) }
     var showAdd by remember { mutableStateOf(false) }
 
     // Keep the detail screen in sync with refreshed data.
@@ -143,17 +169,26 @@ private fun AppRoot(
         ) { padding ->
             Box(Modifier.fillMaxSize().padding(padding)) {
                 when {
+                    playing != null -> PlayerScreen(
+                        streamUrl = playing!!.first,
+                        title = playing!!.second,
+                        onBack = { playing = null }
+                    )
                     state.checkingSession -> Splash()
                     !state.connected -> AuthScreen(
                         connecting = state.connecting,
                         error = state.error,
                         onConnect = { viewModel.connect(it) }
                     )
-                    selectedItem != null -> DetailScreen(
-                        item = selectedItem!!,
-                        viewModel = viewModel,
-                        onBack = { selectedItem = null }
-                    )
+                    selectedItem != null -> {
+                        BackHandler { selectedItem = null }
+                        DetailScreen(
+                            item = selectedItem!!,
+                            viewModel = viewModel,
+                            onBack = { selectedItem = null },
+                            onPlay = { url, title -> playing = url to title }
+                        )
+                    }
                     else -> MainTabs(
                         viewModel = viewModel,
                         showAdd = showAdd,
@@ -206,6 +241,14 @@ private fun MainTabs(
     val navController = rememberNavController()
     val backStack by navController.currentBackStackEntryAsState()
     val currentRoute = backStack?.destination?.route ?: Tab.HOME.route
+    val strings = LocalStrings.current
+    fun tabLabel(tab: Tab): String = when (tab) {
+        Tab.HOME -> strings.home
+        Tab.LIBRARY -> strings.library
+        Tab.DOWNLOADS -> strings.downloads
+        Tab.SEARCH -> strings.search
+        Tab.SETTINGS -> strings.settings
+    }
 
     fun go(tab: Tab) {
         navController.navigate(tab.route) {
@@ -214,6 +257,8 @@ private fun MainTabs(
             restoreState = true
         }
     }
+
+    BackHandler(enabled = currentRoute != Tab.HOME.route) { go(Tab.HOME) }
 
     Box(Modifier.fillMaxSize()) {
         NavHost(
@@ -276,7 +321,7 @@ private fun MainTabs(
                     Box(contentAlignment = Alignment.TopEnd) {
                         Icon(
                             tab.icon,
-                            contentDescription = tab.label,
+                            contentDescription = tabLabel(tab),
                             tint = if (selected) TorboxColors.Primary
                             else MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(23.dp)
@@ -292,7 +337,7 @@ private fun MainTabs(
                     }
                     Spacer(Modifier.height(3.dp))
                     Text(
-                        tab.label,
+                        tabLabel(tab),
                         color = if (selected) TorboxColors.Primary
                         else MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.labelSmall

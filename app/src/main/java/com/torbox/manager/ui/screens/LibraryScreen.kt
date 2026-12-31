@@ -1,6 +1,10 @@
 package com.torbox.manager.ui.screens
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -38,6 +42,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -50,22 +55,19 @@ import com.torbox.manager.ui.EmptyState
 import com.torbox.manager.ui.ItemCard
 import com.torbox.manager.ui.PremiumCard
 import com.torbox.manager.ui.StatusPill
+import com.torbox.manager.ui.LocalStrings
 import com.torbox.manager.ui.UiState
 import com.torbox.manager.ui.theme.TorboxColors
 import com.torbox.manager.util.cleanTitle
+import com.torbox.manager.util.displayTitle
 import com.torbox.manager.util.extractQuality
 import com.torbox.manager.util.extractYear
 import com.torbox.manager.util.formatBytes
 import com.torbox.manager.util.isTvShow
 
-private enum class LibraryFilter(val label: String) {
-    ALL("All"), MOVIES("Movies"), TV("TV Shows"), FAVORITES("Favorites"),
-    COMPLETED("Completed"), DOWNLOADING("Downloading")
-}
+private enum class LibraryFilter { ALL, MOVIES, TV, FAVORITES, AIRLOCK, COMPLETED, DOWNLOADING }
 
-private enum class LibrarySort(val label: String) {
-    RECENT("Recently added"), NAME("Name A–Z"), SIZE("Largest first"), OLDEST("Oldest first")
-}
+private enum class LibrarySort { RECENT, NAME, SIZE, OLDEST }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -81,6 +83,7 @@ fun LibraryScreen(
     var newCategory by remember { mutableStateOf("") }
     var showAddCategory by remember { mutableStateOf(false) }
 
+    val strings = LocalStrings.current
     val favorites by viewModel.favorites.collectAsState()
     val categories by viewModel.categories.collectAsState()
     val itemCategories by viewModel.itemCategories.collectAsState()
@@ -93,6 +96,7 @@ fun LibraryScreen(
             LibraryFilter.MOVIES -> list.filter { !isTvShow(it.name) }
             LibraryFilter.TV -> list.filter { isTvShow(it.name) }
             LibraryFilter.FAVORITES -> list.filter { it.key in favoriteKeys }
+            LibraryFilter.AIRLOCK -> list.filter { it.airlocked }
             LibraryFilter.COMPLETED -> list.filter { it.isCompleted }
             LibraryFilter.DOWNLOADING -> list.filter { it.isDownloading }
         }
@@ -119,12 +123,12 @@ fun LibraryScreen(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(
-                        "Library",
+                        strings.library,
                         style = MaterialTheme.typography.headlineMedium,
                         fontWeight = FontWeight.Black
                     )
                     Text(
-                        "${filtered.size} of ${state.items.size} items · favorites & categories are stored locally",
+                        "${filtered.size} / ${state.items.size} · ${strings.favorites} · ${strings.localCategories}",
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodySmall
                     )
@@ -140,19 +144,43 @@ fun LibraryScreen(
             Spacer(Modifier.height(14.dp))
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(LibraryFilter.entries) { entry ->
-                    Chip(entry.label, filter == entry) { filter = entry }
+                    val count = when (entry) {
+                        LibraryFilter.ALL -> state.items.size
+                        LibraryFilter.MOVIES -> state.items.count { !isTvShow(it.name) }
+                        LibraryFilter.TV -> state.items.count { isTvShow(it.name) }
+                        LibraryFilter.FAVORITES -> state.items.count { it.key in favoriteKeys }
+                        LibraryFilter.AIRLOCK -> state.items.count { it.airlocked }
+                        LibraryFilter.COMPLETED -> state.items.count { it.isCompleted }
+                        LibraryFilter.DOWNLOADING -> state.items.count { it.isDownloading }
+                    }
+                    val label = when (entry) {
+                        LibraryFilter.ALL -> strings.all
+                        LibraryFilter.MOVIES -> strings.movies
+                        LibraryFilter.TV -> strings.tvShows
+                        LibraryFilter.FAVORITES -> strings.favorites
+                        LibraryFilter.AIRLOCK -> strings.airlock
+                        LibraryFilter.COMPLETED -> strings.completed
+                        LibraryFilter.DOWNLOADING -> strings.downloading
+                    }
+                    Chip(label, filter == entry, count) { filter = entry }
                 }
             }
             Spacer(Modifier.height(8.dp))
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(LibrarySort.entries) { entry ->
-                    Chip(entry.label, sort == entry) { sort = entry }
+                    val label = when (entry) {
+                        LibrarySort.RECENT -> strings.recent
+                        LibrarySort.NAME -> strings.nameAZ
+                        LibrarySort.SIZE -> strings.largest
+                        LibrarySort.OLDEST -> strings.oldest
+                    }
+                    Chip(label, sort == entry) { sort = entry }
                 }
             }
             Spacer(Modifier.height(8.dp))
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 item {
-                    Chip("All categories", categoryId == null) { categoryId = null }
+                    Chip(strings.allCategories, categoryId == null) { categoryId = null }
                 }
                 items(categories, key = { it.id }) { category ->
                     Chip(category.name, categoryId == category.id) {
@@ -160,7 +188,7 @@ fun LibraryScreen(
                     }
                 }
                 item {
-                    Chip("+ Category", false) { showAddCategory = !showAddCategory }
+                    Chip("+ ${strings.category}", false) { showAddCategory = !showAddCategory }
                 }
             }
             if (showAddCategory) {
@@ -169,7 +197,7 @@ fun LibraryScreen(
                     OutlinedTextField(
                         value = newCategory,
                         onValueChange = { newCategory = it },
-                        label = { Text("New local category") },
+                        label = { Text(strings.newCategory) },
                         singleLine = true,
                         modifier = Modifier.weight(1f),
                         shape = RoundedCornerShape(16.dp),
@@ -191,8 +219,8 @@ fun LibraryScreen(
             if (filtered.isEmpty()) {
                 EmptyState(
                     Icons.Filled.Movie,
-                    "No items match",
-                    "Try another filter, or add a download from the Downloads tab."
+                    strings.noItems,
+                    strings.searchHint
                 )
             } else if (grid) {
                 LazyVerticalGrid(
@@ -243,40 +271,52 @@ private fun GridCard(
     onFavorite: () -> Unit,
     onClick: () -> Unit
 ) {
-    PremiumCard(Modifier.fillMaxWidth(), onClick = onClick) {
-        Column(Modifier.padding(12.dp)) {
-            CoverArt(item, Modifier.fillMaxWidth().height(128.dp))
-            Spacer(Modifier.height(10.dp))
-            Text(
-                cleanTitle(item.name),
-                style = MaterialTheme.typography.titleMedium,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
+    Column(Modifier.fillMaxWidth()) {
+        Box {
+            CoverArt(
+                item,
+                Modifier
+                    .fillMaxWidth()
+                    .height(238.dp)
+                    .clip(RoundedCornerShape(18.dp))
+                    .clickable { onClick() }
             )
-            Spacer(Modifier.height(3.dp))
+            IconButton(
+                onClick = onFavorite,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(6.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Color.Black.copy(alpha = 0.35f))
+            ) {
+                Icon(
+                    if (favorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+                    contentDescription = "Favorite",
+                    tint = if (favorite) TorboxColors.Danger else Color.White
+                )
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        Text(
+            displayTitle(item),
+            color = MaterialTheme.colorScheme.onSurface,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.clickable { onClick() }
+        )
+        Spacer(Modifier.height(4.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            StatusPill(item)
+            Spacer(Modifier.width(8.dp))
             Text(
-                listOfNotNull(
-                    extractYear(item.name),
-                    extractQuality(item.name)?.uppercase(),
-                    formatBytes(item.size)
-                ).joinToString("  ·  "),
+                listOfNotNull(extractYear(item.name), formatBytes(item.size))
+                    .joinToString("  ·  "),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodySmall,
                 maxLines = 1
             )
-            Spacer(Modifier.height(9.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                StatusPill(item)
-                Spacer(Modifier.weight(1f))
-                IconButton(onClick = onFavorite, modifier = Modifier.clip(RoundedCornerShape(10.dp))) {
-                    Icon(
-                        if (favorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
-                        contentDescription = "Favorite",
-                        tint = if (favorite) TorboxColors.Danger
-                        else MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
         }
     }
 }

@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -41,9 +43,11 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.torbox.manager.data.api.DownloadItem
 import com.torbox.manager.ui.theme.TorboxColors
 import com.torbox.manager.util.cleanTitle
+import com.torbox.manager.util.displayTitle
 import com.torbox.manager.util.extractQuality
 import com.torbox.manager.util.extractYear
 import com.torbox.manager.util.formatBytes
@@ -148,7 +152,7 @@ fun SectionHeader(title: String, actionText: String? = null, onAction: (() -> Un
         Modifier.fillMaxWidth().padding(top = 22.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+        Text(title, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
         if (actionText != null && onAction != null) {
             Text(
                 actionText,
@@ -164,7 +168,7 @@ fun SectionHeader(title: String, actionText: String? = null, onAction: (() -> Un
 }
 
 @Composable
-fun Chip(text: String, selected: Boolean, onClick: () -> Unit) {
+fun Chip(text: String, selected: Boolean, count: Int? = null, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     Box(
         Modifier
@@ -179,7 +183,7 @@ fun Chip(text: String, selected: Boolean, onClick: () -> Unit) {
             .padding(horizontal = 15.dp, vertical = 9.dp)
     ) {
         Text(
-            text,
+            if (count != null) "$text  $count" else text,
             color = if (selected) Color(0xFF032117) else scheme.onSurfaceVariant,
             style = MaterialTheme.typography.labelLarge
         )
@@ -188,11 +192,14 @@ fun Chip(text: String, selected: Boolean, onClick: () -> Unit) {
 
 @Composable
 fun StatusPill(item: DownloadItem) {
+    val strings = LocalStrings.current
     val (label, color) = when {
-        item.isCompleted -> "Completed" to TorboxColors.Primary
-        item.state.lowercase() == "paused" -> "Paused" to TorboxColors.Warning
-        item.state.lowercase() in setOf("error", "failed") -> "Error" to TorboxColors.Danger
-        item.isDownloading -> prettyState(item.state) to TorboxColors.Info
+        item.isCompleted -> strings.completed to TorboxColors.Primary
+        item.state.lowercase() == "paused" -> strings.paused to TorboxColors.Warning
+        item.state.lowercase() in setOf("error", "failed") -> strings.error to TorboxColors.Danger
+        item.isDownloading -> strings.downloading to TorboxColors.Info
+        item.state.lowercase() in setOf("seeding", "uploading") -> strings.seeding to TorboxColors.Primary
+        item.state.lowercase() == "queued" -> strings.queued to TorboxColors.Warning
         else -> prettyState(item.state) to MaterialTheme.colorScheme.onSurfaceVariant
     }
     Row(
@@ -208,38 +215,97 @@ fun StatusPill(item: DownloadItem) {
     }
 }
 
-private val coverPalettes = listOf(
-    listOf(Color(0xFF00D68F), Color(0xFF065F46)),
-    listOf(Color(0xFF22C55E), Color(0xFF14532D)),
-    listOf(Color(0xFF2DD4BF), Color(0xFF134E4A)),
-    listOf(Color(0xFF84CC16), Color(0xFF365314)),
-    listOf(Color(0xFF10B981), Color(0xFF064E3B)),
-    listOf(Color(0xFF34D399), Color(0xFF1E3A2F))
-)
-
-/** Generated cover art (TorBox provides no poster metadata API). */
+/**
+ * Poster-style generated cover (TorBox has no poster API), modeled on the
+ * my-torbox library cards: dark tall cover, huge initial letter, amber
+ * quality badge; Airlock items get a navy cover, lock medallion and a
+ * "saved forever" badge.
+ */
 @Composable
 fun CoverArt(item: DownloadItem, modifier: Modifier = Modifier) {
-    val palette = coverPalettes[abs(item.name.hashCode()) % coverPalettes.size]
-    val title = cleanTitle(item.name)
+    val strings = LocalStrings.current
+    val title = displayTitle(item)
+    val quality = extractQuality(item.name) ?: extractQuality(item.mainVideoFile?.displayName ?: "")
+    val gradient = if (item.airlocked) {
+        Brush.linearGradient(listOf(Color(0xFF1B2340), Color(0xFF0D1226), Color(0xFF070A18)))
+    } else {
+        Brush.linearGradient(listOf(Color(0xFF232327), Color(0xFF131316), Color(0xFF0A0A0C)))
+    }
     Box(
         modifier
-            .clip(RoundedCornerShape(16.dp))
-            .background(Brush.linearGradient(palette))
-            .padding(10.dp)
+            .clip(RoundedCornerShape(18.dp))
+            .background(gradient)
+            .border(
+                1.dp,
+                if (item.airlocked) Color(0xFF3D4A8A) else Color.White.copy(alpha = 0.07f),
+                RoundedCornerShape(18.dp)
+            )
     ) {
+        Text(
+            title.firstOrNull { it.isLetter() }?.uppercase() ?: "T",
+            color = if (item.airlocked) Color(0xFF5B6DB8) else Color.White.copy(alpha = 0.16f),
+            fontSize = 72.sp,
+            fontWeight = FontWeight.Black,
+            modifier = Modifier.align(Alignment.Center)
+        )
+        if (item.airlocked) {
+            Row(
+                Modifier
+                    .align(Alignment.TopStart)
+                    .padding(8.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(Color(0xFF2A3560).copy(alpha = 0.92f))
+                    .padding(horizontal = 9.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    Icons.Filled.Lock, contentDescription = null,
+                    tint = Color(0xFFB9C6FF), modifier = Modifier.size(12.dp)
+                )
+                Spacer(Modifier.width(4.dp))
+                Text(
+                    strings.savedAlways,
+                    color = Color(0xFFD6DEFF),
+                    style = MaterialTheme.typography.labelSmall
+                )
+            }
+            Box(
+                Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(start = 12.dp, bottom = 34.dp)
+                    .size(46.dp)
+                    .clip(CircleShape)
+                    .background(Color(0xFF8FA6FF)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    Icons.Filled.Lock, contentDescription = null,
+                    tint = Color(0xFF101736), modifier = Modifier.size(24.dp)
+                )
+            }
+        }
+        if (quality != null) {
+            Box(
+                Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(8.dp)
+                    .clip(RoundedCornerShape(9.dp))
+                    .background(Color(0xFFF5B83D))
+                    .padding(horizontal = 8.dp, vertical = 3.dp)
+            ) {
+                Text(
+                    quality,
+                    color = Color(0xFF1A1200),
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
         Icon(
             if (isTvShow(item.name)) Icons.Filled.Tv else Icons.Filled.Movie,
             contentDescription = null,
-            tint = Color.White.copy(alpha = 0.35f),
-            modifier = Modifier.size(26.dp).align(Alignment.TopEnd)
-        )
-        Text(
-            title.take(2).uppercase(),
-            color = Color.White.copy(alpha = 0.92f),
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.Black,
-            modifier = Modifier.align(Alignment.BottomStart)
+            tint = Color.White.copy(alpha = 0.28f),
+            modifier = Modifier.size(20.dp).align(Alignment.TopEnd).padding(2.dp)
         )
     }
 }
@@ -253,11 +319,12 @@ fun ItemCard(
 ) {
     PremiumCard(modifier.fillMaxWidth(), onClick = onClick) {
         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            CoverArt(item, Modifier.size(width = 58.dp, height = 76.dp))
+            CoverArt(item, Modifier.size(width = 62.dp, height = 86.dp))
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Text(
-                    cleanTitle(item.name),
+                    displayTitle(item),
+                    color = MaterialTheme.colorScheme.onSurface,
                     style = MaterialTheme.typography.titleMedium,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
@@ -337,7 +404,7 @@ fun EmptyState(icon: ImageVector, title: String, body: String) {
             Icon(icon, contentDescription = null, tint = TorboxColors.Primary, modifier = Modifier.size(38.dp))
         }
         Spacer(Modifier.height(18.dp))
-        Text(title, style = MaterialTheme.typography.titleLarge)
+        Text(title, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.titleLarge)
         Spacer(Modifier.height(6.dp))
         Text(
             body,
@@ -365,7 +432,7 @@ fun StatCard(
                 Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(20.dp))
             }
             Spacer(Modifier.height(12.dp))
-            Text(value, style = MaterialTheme.typography.titleLarge, maxLines = 1)
+            Text(value, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.titleLarge, maxLines = 1)
             Spacer(Modifier.height(2.dp))
             Text(
                 label,

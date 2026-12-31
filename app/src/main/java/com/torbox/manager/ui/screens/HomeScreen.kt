@@ -48,6 +48,7 @@ import com.torbox.manager.ui.AnimatedProgress
 import com.torbox.manager.ui.AppViewModel
 import com.torbox.manager.ui.EmptyState
 import com.torbox.manager.ui.ItemCard
+import com.torbox.manager.ui.LocalStrings
 import com.torbox.manager.ui.PremiumCard
 import com.torbox.manager.ui.SectionHeader
 import com.torbox.manager.ui.StatCard
@@ -68,6 +69,7 @@ fun HomeScreen(
     onOpenLibrary: () -> Unit,
     onOpenDownloads: () -> Unit
 ) {
+    val strings = LocalStrings.current
     val user = state.user
     val items = state.items
     val active = items.filter { it.isDownloading }
@@ -95,8 +97,7 @@ fun HomeScreen(
                             fontWeight = FontWeight.Black
                         )
                         Text(
-                            if (state.offlineSnapshot) "Offline snapshot — pull to retry"
-                            else "Your cloud library at a glance",
+                            if (state.offlineSnapshot) strings.offlineSnapshot else strings.subtitleHome,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             style = MaterialTheme.typography.bodyMedium
                         )
@@ -164,10 +165,10 @@ fun HomeScreen(
                         }
                         Spacer(Modifier.height(18.dp))
                         Row {
-                            HeroStat("Library", formatBytes(libraryBytes), Modifier.weight(1f))
-                            HeroStat("Items", items.size.toString(), Modifier.weight(1f))
+                            HeroStat(strings.librarySize, formatBytes(libraryBytes), Modifier.weight(1f))
+                            HeroStat(strings.items, items.size.toString(), Modifier.weight(1f))
                             HeroStat(
-                                "Premium until",
+                                strings.premiumUntil,
                                 user?.premiumExpiresAt?.let { formatDate(it) } ?: "—",
                                 Modifier.weight(1.2f)
                             )
@@ -187,7 +188,7 @@ fun HomeScreen(
                             Spacer(Modifier.height(16.dp))
                             Row {
                                 Text(
-                                    "Airlock storage",
+                                    strings.airlock,
                                     color = Color.White.copy(alpha = 0.85f),
                                     style = MaterialTheme.typography.bodySmall,
                                     modifier = Modifier.weight(1f)
@@ -210,18 +211,18 @@ fun HomeScreen(
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     StatCard(
-                        "Active downloads", active.size.toString(),
+                        strings.activeDownloads, active.size.toString(),
                         Icons.Filled.Download, Modifier.weight(1f), TorboxColors.Info
                     )
                     StatCard(
-                        "Completed", completed.size.toString(),
+                        strings.completed, completed.size.toString(),
                         Icons.Filled.CloudDone, Modifier.weight(1f)
                     )
                 }
                 Spacer(Modifier.height(12.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     StatCard(
-                        "Total downloaded",
+                        strings.totalDownloaded,
                         formatBytes(
                             state.stats?.general?.totalDownloaded
                                 ?: user?.totalBytesDownloaded ?: 0
@@ -229,7 +230,7 @@ fun HomeScreen(
                         Icons.Filled.CloudDownload, Modifier.weight(1f)
                     )
                     StatCard(
-                        "Total uploaded",
+                        strings.totalUploaded,
                         formatBytes(
                             state.stats?.general?.totalUploaded
                                 ?: user?.totalBytesUploaded ?: 0
@@ -240,43 +241,43 @@ fun HomeScreen(
                 Spacer(Modifier.height(12.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     StatCard(
-                        "Ratio",
+                        strings.ratio,
                         String.format("%.2f", state.stats?.general?.ratio ?: 0.0),
                         Icons.Filled.SwapVert, Modifier.weight(1f)
                     )
                     StatCard(
-                        "Queued", state.queued.size.toString(),
+                        strings.queued, state.queued.size.toString(),
                         Icons.Filled.Storage, Modifier.weight(1f), TorboxColors.Info
                     )
                 }
             }
 
             item {
-                SectionHeader("Quick actions")
+                SectionHeader(strings.quickActions)
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     QuickAction(
-                        "Add magnet / link", Icons.Filled.AddLink, Modifier.weight(1f)
+                        strings.addMagnetLink, Icons.Filled.AddLink, Modifier.weight(1f)
                     ) { onAdd() }
                     QuickAction(
-                        "My library", Icons.Filled.Link, Modifier.weight(1f)
+                        strings.myLibrary, Icons.Filled.Link, Modifier.weight(1f)
                     ) { onOpenLibrary() }
                 }
             }
 
             if (active.isNotEmpty()) {
-                item { SectionHeader("Downloading now", "See all") { onOpenDownloads() } }
+                item { SectionHeader(strings.downloadingNow, strings.seeAll) { onOpenDownloads() } }
                 items(active.take(5), key = { it.key }) { item ->
                     ItemCard(item, onClick = { onOpenItem(item) })
                 }
             }
 
-            item { SectionHeader("Recently added", "Library") { onOpenLibrary() } }
+            item { SectionHeader(strings.recentlyAdded, strings.library) { onOpenLibrary() } }
             if (items.isEmpty()) {
                 item {
                     EmptyState(
                         Icons.Filled.Inbox,
-                        "Nothing here yet",
-                        "Add a magnet, torrent file or web link and it will appear here."
+                        strings.noItems,
+                        strings.addMagnetLink
                     )
                 }
             } else {
@@ -287,7 +288,7 @@ fun HomeScreen(
 
             if (state.notifications.isNotEmpty()) {
                 item {
-                    SectionHeader("Recent activity", "Clear") { viewModel.clearNotifications() }
+                    SectionHeader(strings.recentActivity, strings.clear) { viewModel.clearNotifications() }
                 }
                 items(state.notifications.take(6), key = { it.id }) { notification ->
                     PremiumCard(Modifier.fillMaxWidth()) {

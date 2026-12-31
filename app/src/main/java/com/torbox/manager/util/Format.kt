@@ -98,3 +98,17 @@ fun prettyState(state: String): String = when (state.lowercase()) {
     "expired" -> "Expired"
     else -> state.replaceFirstChar { it.uppercase() }
 }
+
+/** Best human title: cleaned item name, falling back to the main file name
+ *  when the item name is only quality tokens like "1080p WEB-DL [5.7GB]". */
+fun displayTitle(item: com.torbox.manager.data.api.DownloadItem): String {
+    val cleaned = cleanTitle(item.name)
+    val letters = cleaned.count { it.isLetter() }
+    if (letters >= 3) return cleaned
+    val file = item.mainVideoFile?.displayName
+    if (file != null) {
+        val fromFile = cleanTitle(file)
+        if (fromFile.count { it.isLetter() } >= 3) return fromFile
+    }
+    return cleaned.ifBlank { item.name }
+}

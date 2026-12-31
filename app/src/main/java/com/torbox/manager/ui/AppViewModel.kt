@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -62,6 +63,9 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
         store.refreshSeconds.stateIn(viewModelScope, SharingStarted.Eagerly, 30)
     val themeMode: StateFlow<ThemeMode> =
         store.themeMode.stateIn(viewModelScope, SharingStarted.Eagerly, ThemeMode.DARK)
+    val language: StateFlow<AppLanguage> = store.language
+        .map { code -> if (code == "en") AppLanguage.ENGLISH else AppLanguage.ARABIC }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, AppLanguage.ARABIC)
     val notificationsEnabled: StateFlow<Boolean> =
         store.notificationsEnabled.stateIn(viewModelScope, SharingStarted.Eagerly, true)
 
@@ -289,6 +293,10 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
             if (exists) dao.unassignCategory(item.type.apiName, item.id, categoryId)
             else dao.assignCategory(ItemCategoryEntity(item.type.apiName, item.id, categoryId))
         }
+    }
+
+    fun setLanguage(language: AppLanguage) {
+        viewModelScope.launch { store.setLanguage(language.code) }
     }
 
     fun setRefreshSeconds(seconds: Int) {

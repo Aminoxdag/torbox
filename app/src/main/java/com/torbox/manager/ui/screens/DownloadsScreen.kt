@@ -56,14 +56,12 @@ import com.torbox.manager.ui.ItemCard
 import com.torbox.manager.ui.PremiumCard
 import com.torbox.manager.ui.PrimaryButton
 import com.torbox.manager.ui.SectionHeader
+import com.torbox.manager.ui.LocalStrings
 import com.torbox.manager.ui.UiState
 import com.torbox.manager.ui.theme.TorboxColors
 import com.torbox.manager.util.relativeTime
 
-private enum class DownloadFilter(val label: String) {
-    ALL("All"), ACTIVE("Active"), COMPLETED("Completed"),
-    TORRENTS("Torrents"), WEB("Web"), USENET("Usenet")
-}
+private enum class DownloadFilter { ALL, ACTIVE, COMPLETED, AIRLOCK, TORRENTS, WEB, USENET }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -74,12 +72,14 @@ fun DownloadsScreen(
     onShowAddChange: (Boolean) -> Unit,
     onOpenItem: (DownloadItem) -> Unit
 ) {
+    val strings = LocalStrings.current
     var filter by remember { mutableStateOf(DownloadFilter.ALL) }
     val filtered = remember(state.items, filter) {
         when (filter) {
             DownloadFilter.ALL -> state.items
             DownloadFilter.ACTIVE -> state.items.filter { it.isDownloading }
             DownloadFilter.COMPLETED -> state.items.filter { it.isCompleted }
+            DownloadFilter.AIRLOCK -> state.items.filter { it.airlocked }
             DownloadFilter.TORRENTS -> state.items.filter { it.type == ItemType.TORRENT }
             DownloadFilter.WEB -> state.items.filter { it.type == ItemType.WEBDL }
             DownloadFilter.USENET -> state.items.filter { it.type == ItemType.USENET }
@@ -100,32 +100,64 @@ fun DownloadsScreen(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(
-                            "Downloads",
+                            strings.downloads,
                             style = MaterialTheme.typography.headlineMedium,
                             fontWeight = FontWeight.Black
                         )
                         Text(
-                            "${state.items.count { it.isDownloading }} active · ${state.items.count { it.isCompleted }} completed",
+                            "${state.items.count { it.isDownloading }} ${strings.active} · ${state.items.count { it.isCompleted }} ${strings.completed} · ${state.items.count { it.airlocked }} ${strings.airlock}",
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             style = MaterialTheme.typography.bodySmall
                         )
                     }
                     PrimaryButton(
-                        text = "Add",
+                        text = strings.add,
                         onClick = { onShowAddChange(true) },
                         icon = Icons.Filled.Add
                     )
                 }
                 Spacer(Modifier.height(14.dp))
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(DownloadFilter.entries) { entry ->
-                        Chip(entry.label, filter == entry) { filter = entry }
+                    items(
+                        listOf(
+                            DownloadFilter.ALL to strings.all,
+                            DownloadFilter.ACTIVE to strings.active,
+                            DownloadFilter.COMPLETED to strings.completed,
+                            DownloadFilter.AIRLOCK to strings.airlock
+                        )
+                    ) { (entry, label) ->
+                        val count = when (entry) {
+                            DownloadFilter.ALL -> state.items.size
+                            DownloadFilter.ACTIVE -> state.items.count { it.isDownloading }
+                            DownloadFilter.COMPLETED -> state.items.count { it.isCompleted }
+                            else -> state.items.count { it.airlocked }
+                        }
+                        Chip(label, filter == entry, count) { filter = entry }
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(
+                        listOf(
+                            DownloadFilter.TORRENTS to strings.torrents,
+                            DownloadFilter.WEB to strings.web,
+                            DownloadFilter.USENET to strings.usenet
+                        )
+                    ) { (entry, label) ->
+                        val count = state.items.count {
+                            when (entry) {
+                                DownloadFilter.TORRENTS -> it.type == ItemType.TORRENT
+                                DownloadFilter.WEB -> it.type == ItemType.WEBDL
+                                else -> it.type == ItemType.USENET
+                            }
+                        }
+                        Chip(label, filter == entry, count) { filter = entry }
                     }
                 }
             }
 
             if (state.queued.isNotEmpty()) {
-                item { SectionHeader("Queued on TorBox") }
+                item { SectionHeader(strings.queued) }
                 items(state.queued, key = { "q${it.id}" }) { queued ->
                     PremiumCard(Modifier.fillMaxWidth()) {
                         Row(
@@ -170,8 +202,8 @@ fun DownloadsScreen(
                 item {
                     EmptyState(
                         Icons.Filled.Download,
-                        "No downloads here",
-                        "Add a magnet link, torrent file, web link or NZB to get started."
+                        strings.noDownloads,
+                        strings.addMagnetLink
                     )
                 }
             } else {
@@ -191,12 +223,11 @@ fun DownloadsScreen(
     }
 }
 
-private enum class AddTab(val label: String) {
-    MAGNET("Magnet"), WEB("Web link"), USENET("Usenet")
-}
+private enum class AddTab { MAGNET, WEB, USENET }
 
 @Composable
 fun AddDownloadDialog(viewModel: AppViewModel, onDismiss: () -> Unit) {
+    val strings = LocalStrings.current
     val context = LocalContext.current
     var tab by remember { mutableStateOf(AddTab.MAGNET) }
     var input by remember { mutableStateOf("") }
@@ -240,12 +271,17 @@ fun AddDownloadDialog(viewModel: AppViewModel, onDismiss: () -> Unit) {
         onDismissRequest = onDismiss,
         containerColor = MaterialTheme.colorScheme.surface,
         shape = RoundedCornerShape(26.dp),
-        title = { Text("Add download", style = MaterialTheme.typography.titleLarge) },
+        title = { Text(strings.addDownload, style = MaterialTheme.typography.titleLarge) },
         text = {
             Column {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(AddTab.entries) { entry ->
-                        Chip(entry.label, tab == entry) { tab = entry }
+                        val label = when (entry) {
+                            AddTab.MAGNET -> strings.magnet
+                            AddTab.WEB -> strings.webLink
+                            AddTab.USENET -> strings.usenet
+                        }
+                        Chip(label, tab == entry) { tab = entry }
                     }
                 }
                 Spacer(Modifier.height(16.dp))
@@ -318,7 +354,7 @@ fun AddDownloadDialog(viewModel: AppViewModel, onDismiss: () -> Unit) {
         },
         confirmButton = {
             PrimaryButton(
-                text = "Add to TorBox",
+                text = strings.addToTorbox,
                 enabled = input.isNotBlank(),
                 onClick = {
                     val value = input.trim()
@@ -331,7 +367,7 @@ fun AddDownloadDialog(viewModel: AppViewModel, onDismiss: () -> Unit) {
             )
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss) { Text(strings.cancel) }
         }
     )
 }

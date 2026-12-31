@@ -58,6 +58,7 @@ import com.torbox.manager.data.api.DownloadItem
 import com.torbox.manager.data.api.ItemType
 import com.torbox.manager.ui.AnimatedProgress
 import com.torbox.manager.ui.AppViewModel
+import com.torbox.manager.ui.LocalStrings
 import com.torbox.manager.ui.Chip
 import com.torbox.manager.ui.CoverArt
 import com.torbox.manager.ui.GhostButton
@@ -67,6 +68,7 @@ import com.torbox.manager.ui.SectionHeader
 import com.torbox.manager.ui.StatusPill
 import com.torbox.manager.ui.theme.TorboxColors
 import com.torbox.manager.util.cleanTitle
+import com.torbox.manager.util.displayTitle
 import com.torbox.manager.util.extractQuality
 import com.torbox.manager.util.extractYear
 import com.torbox.manager.util.formatBytes
@@ -79,8 +81,10 @@ import kotlinx.coroutines.launch
 fun DetailScreen(
     item: DownloadItem,
     viewModel: AppViewModel,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onPlay: (String, String) -> Unit = { _, _ -> }
 ) {
+    val strings = LocalStrings.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val favorites by viewModel.favorites.collectAsState()
@@ -111,6 +115,15 @@ fun DetailScreen(
     }
 
     fun playFile(file: DownloadFile?) {
+        busy = true
+        scope.launch {
+            val url = viewModel.streamUrl(item, file?.id)
+            busy = false
+            if (url != null) onPlay(url, displayTitle(item))
+        }
+    }
+
+    fun playExternal(file: DownloadFile?) {
         busy = true
         scope.launch {
             val url = viewModel.streamUrl(item, file?.id)
@@ -164,11 +177,12 @@ fun DetailScreen(
             }
             Spacer(Modifier.height(8.dp))
             Row {
-                CoverArt(item, Modifier.size(width = 118.dp, height = 158.dp))
+                CoverArt(item, Modifier.size(width = 126.dp, height = 178.dp))
                 Spacer(Modifier.width(18.dp))
                 Column(Modifier.weight(1f)) {
                     Text(
-                        cleanTitle(item.name),
+                        displayTitle(item),
+                        color = MaterialTheme.colorScheme.onSurface,
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.Black
                     )
@@ -199,7 +213,7 @@ fun DetailScreen(
             }
             Spacer(Modifier.height(18.dp))
             PrimaryButton(
-                text = if (busy) "Preparing stream…" else "Play main file",
+                text = if (busy) strings.preparingStream else strings.play,
                 onClick = { playFile(item.mainVideoFile) },
                 icon = Icons.Filled.PlayArrow,
                 loading = busy,
@@ -209,13 +223,13 @@ fun DetailScreen(
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 GhostButton(
-                    "Copy link",
+                    strings.copyLink,
                     onClick = { copyFileLink(item.mainVideoFile) },
                     icon = Icons.Filled.ContentCopy,
                     modifier = Modifier.weight(1f)
                 )
                 GhostButton(
-                    "Download",
+                    strings.download,
                     onClick = { downloadFile(item.mainVideoFile) },
                     icon = Icons.Filled.Download,
                     modifier = Modifier.weight(1f)
@@ -227,10 +241,17 @@ fun DetailScreen(
                     modifier = Modifier.weight(1f)
                 )
             }
+            Spacer(Modifier.height(10.dp))
+            GhostButton(
+                strings.externalPlayer,
+                onClick = { playExternal(item.mainVideoFile) },
+                icon = Icons.Filled.PlayArrow,
+                modifier = Modifier.fillMaxWidth()
+            )
             if (!item.isCompleted) {
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "Streaming and download links unlock when TorBox finishes this download.",
+                    strings.streamUnlocks,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodySmall
                 )
@@ -238,15 +259,15 @@ fun DetailScreen(
         }
 
         item {
-            SectionHeader("Details")
+            SectionHeader(strings.details)
             PremiumCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                    DetailRow("Full name", item.name)
-                    DetailRow("Size", formatBytes(item.size))
-                    DetailRow("Added", formatDate(item.createdAt))
-                    DetailRow("Expires", item.expiresAt?.let { formatDate(it) } ?: "—")
-                    DetailRow("Cached on TorBox", if (item.cached) "Yes" else "No")
-                    DetailRow("Airlocked", if (item.airlocked) "Yes" else "No")
+                    DetailRow(strings.fullName, item.name)
+                    DetailRow(strings.size, formatBytes(item.size))
+                    DetailRow(strings.added, formatDate(item.createdAt))
+                    DetailRow(strings.expires, item.expiresAt?.let { formatDate(it) } ?: "—")
+                    DetailRow(strings.cachedOnTorbox, if (item.cached) strings.yes else strings.no)
+                    DetailRow(strings.yesNoAirlocked, if (item.airlocked) strings.yes else strings.no)
                     item.seeds?.let { DetailRow("Seeds / peers", "$it / ${item.peers ?: 0}") }
                     item.ratio?.let { DetailRow("Ratio", String.format("%.2f", it)) }
                     if (item.downloadSpeed > 0) {
@@ -262,12 +283,12 @@ fun DetailScreen(
         }
 
         item {
-            SectionHeader("Manage")
+            SectionHeader(strings.manage)
             PremiumCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(18.dp)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         GhostButton(
-                            if (item.airlocked) "Remove Airlock" else "Airlock it",
+                            if (item.airlocked) strings.removeAirlock else strings.airlockIt,
                             onClick = {
                                 viewModel.editItem(item, null, null, !item.airlocked)
                             },
@@ -276,7 +297,7 @@ fun DetailScreen(
                         )
                         if (item.type == ItemType.TORRENT) {
                             GhostButton(
-                                "Reannounce",
+                                strings.reannounce,
                                 onClick = { viewModel.control(item, "reannounce") },
                                 icon = Icons.Filled.Refresh,
                                 modifier = Modifier.weight(1f)
@@ -288,7 +309,7 @@ fun DetailScreen(
                     ) {
                         Spacer(Modifier.height(10.dp))
                         GhostButton(
-                            "Resume torrent",
+                            strings.resumeTorrent,
                             onClick = { viewModel.control(item, "resume") },
                             icon = Icons.Filled.RestartAlt,
                             modifier = Modifier.fillMaxWidth()
@@ -298,7 +319,7 @@ fun DetailScreen(
                     OutlinedTextField(
                         value = renameText,
                         onValueChange = { renameText = it },
-                        label = { Text("Display name on TorBox") },
+                        label = { Text(strings.rename) },
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(16.dp),
                         colors = OutlinedTextFieldDefaults.colors(
@@ -309,7 +330,7 @@ fun DetailScreen(
                     OutlinedTextField(
                         value = tagsText,
                         onValueChange = { tagsText = it },
-                        label = { Text("Tags (comma separated)") },
+                        label = { Text(strings.tags) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(16.dp),
@@ -319,7 +340,7 @@ fun DetailScreen(
                     )
                     Spacer(Modifier.height(12.dp))
                     PrimaryButton(
-                        text = "Save name & tags",
+                        text = strings.saveNameTags,
                         onClick = {
                             viewModel.editItem(
                                 item,
@@ -333,7 +354,7 @@ fun DetailScreen(
                     if (categories.isNotEmpty()) {
                         Spacer(Modifier.height(16.dp))
                         Text(
-                            "Local categories",
+                            strings.localCategories,
                             style = MaterialTheme.typography.titleMedium
                         )
                         Spacer(Modifier.height(8.dp))
@@ -349,7 +370,7 @@ fun DetailScreen(
             }
         }
 
-        item { SectionHeader("Files (${item.files.size})") }
+        item { SectionHeader("${strings.files} (${item.files.size})") }
         if (item.files.isEmpty()) {
             item {
                 Text(
@@ -412,7 +433,7 @@ fun DetailScreen(
         item {
             Spacer(Modifier.height(10.dp))
             GhostButton(
-                "Delete from TorBox",
+                strings.deleteFromTorbox,
                 onClick = { confirmDelete = true },
                 icon = Icons.Filled.Delete,
                 danger = true,
@@ -428,7 +449,7 @@ fun DetailScreen(
             title = { Text("Delete this download?") },
             text = {
                 Text(
-                    "“${cleanTitle(item.name)}” will be permanently deleted from your " +
+                    "“${displayTitle(item)}” will be permanently deleted from your " +
                         "TorBox account. This cannot be undone."
                 )
             },

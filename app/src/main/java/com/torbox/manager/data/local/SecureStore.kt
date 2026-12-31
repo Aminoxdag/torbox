@@ -35,6 +35,7 @@ class SecureStore(private val context: Context) {
         val REFRESH_SECONDS = intPreferencesKey("refresh_seconds")
         val THEME = stringPreferencesKey("theme_mode")
         val NOTIFICATIONS = booleanPreferencesKey("notifications_enabled")
+        val LANGUAGE = stringPreferencesKey("app_language")
     }
 
     val refreshSeconds: Flow<Int> = context.dataStore.data.map { it[Keys.REFRESH_SECONDS] ?: 30 }
@@ -43,6 +44,11 @@ class SecureStore(private val context: Context) {
     }
     val notificationsEnabled: Flow<Boolean> =
         context.dataStore.data.map { it[Keys.NOTIFICATIONS] ?: true }
+
+    val language: Flow<String> = context.dataStore.data.map { it[Keys.LANGUAGE] ?: "ar" }
+
+    suspend fun setLanguage(code: String) =
+        context.dataStore.edit { it[Keys.LANGUAGE] = code }
 
     suspend fun setRefreshSeconds(seconds: Int) =
         context.dataStore.edit { it[Keys.REFRESH_SECONDS] = seconds }

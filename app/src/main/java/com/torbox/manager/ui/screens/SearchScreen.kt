@@ -36,6 +36,7 @@ import com.torbox.manager.data.api.DownloadItem
 import com.torbox.manager.ui.AppViewModel
 import com.torbox.manager.ui.EmptyState
 import com.torbox.manager.ui.ItemCard
+import com.torbox.manager.ui.LocalStrings
 import com.torbox.manager.ui.SectionHeader
 import com.torbox.manager.ui.UiState
 import com.torbox.manager.ui.theme.TorboxColors
@@ -46,6 +47,7 @@ fun SearchScreen(
     viewModel: AppViewModel,
     onOpenItem: (DownloadItem) -> Unit
 ) {
+    val strings = LocalStrings.current
     var query by remember { mutableStateOf("") }
     val localMatches = remember(query, state.items) {
         if (query.isBlank()) emptyList()
@@ -56,12 +58,12 @@ fun SearchScreen(
     Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
         Spacer(Modifier.height(18.dp))
         Text(
-            "Search",
+            strings.search,
             style = MaterialTheme.typography.headlineMedium,
             fontWeight = FontWeight.Black
         )
         Text(
-            "Searches your whole TorBox account by name and file name.",
+            strings.searchHint,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.bodySmall
         )
@@ -72,7 +74,7 @@ fun SearchScreen(
                 query = it
                 if (it.isBlank()) viewModel.clearSearch()
             },
-            label = { Text("Search your TorBox library") },
+            label = { Text(strings.searchLibrary) },
             leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
             trailingIcon = {
                 if (state.searching) {
@@ -102,16 +104,16 @@ fun SearchScreen(
         when {
             query.isBlank() -> EmptyState(
                 Icons.Filled.Search,
-                "Find anything",
-                "Type a movie or show name, then press Search on the keyboard."
+                strings.searchLibrary,
+                strings.searchHint
             )
             results != null -> {
-                SectionHeader("${results.size} results on TorBox")
+                SectionHeader("${results.size} · TorBox")
                 if (results.isEmpty()) {
                     EmptyState(
                         Icons.Filled.SearchOff,
-                        "No matches",
-                        "Nothing in your account matches “$query”."
+                        strings.noResults,
+                        "“$query”"
                     )
                 } else {
                     LazyColumn(
@@ -126,12 +128,12 @@ fun SearchScreen(
                 }
             }
             else -> {
-                SectionHeader("In your loaded library")
+                SectionHeader(strings.library)
                 if (localMatches.isEmpty()) {
                     EmptyState(
                         Icons.Filled.SearchOff,
-                        "No local matches",
-                        "Press Search to query your full TorBox account."
+                        strings.noResults,
+                        strings.searchHint
                     )
                 } else {
                     LazyColumn(

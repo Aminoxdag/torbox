@@ -39,6 +39,9 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import com.torbox.manager.ui.LocalAppLanguage
+import com.torbox.manager.ui.AppLanguage
+import com.torbox.manager.ui.LocalStrings
 import com.torbox.manager.ui.PremiumCard
 import com.torbox.manager.ui.PrimaryButton
 import com.torbox.manager.ui.theme.TorboxColors
@@ -49,6 +52,8 @@ fun AuthScreen(
     error: String?,
     onConnect: (String) -> Unit
 ) {
+    val strings = LocalStrings.current
+    val arabic = LocalAppLanguage.current == AppLanguage.ARABIC
     var apiKey by remember { mutableStateOf("") }
     var visible by remember { mutableStateOf(false) }
 
@@ -76,7 +81,7 @@ fun AuthScreen(
         Text("Torbox Manager", style = MaterialTheme.typography.headlineMedium)
         Spacer(Modifier.height(8.dp))
         Text(
-            "Your TorBox library, downloads and account —\nin one premium native app.",
+            if (arabic) "مكتبة TorBox وتنزيلاتك وحسابك\nفي تطبيق أندرويد أصلي فاخر." else "Your TorBox library, downloads and account —\nin one premium native app.",
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.bodyLarge
         )
@@ -84,12 +89,16 @@ fun AuthScreen(
 
         PremiumCard(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(20.dp)) {
-                Text("Connect your account", style = MaterialTheme.typography.titleLarge)
+                Text(strings.connectAccount, style = MaterialTheme.typography.titleLarge)
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    "Paste your TorBox API key from torbox.app → Settings. " +
-                        "It is validated against the official API, then encrypted " +
-                        "with Android Keystore on this device only.",
+                    if (arabic)
+                        "الصق مفتاح TorBox API من torbox.app ← الإعدادات. " +
+                            "يُتحقق منه عبر الـAPI الرسمي ثم يُشفَّر بـAndroid Keystore على هذا الجهاز فقط."
+                    else
+                        "Paste your TorBox API key from torbox.app → Settings. " +
+                            "It is validated against the official API, then encrypted " +
+                            "with Android Keystore on this device only.",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodyMedium
                 )
@@ -97,7 +106,7 @@ fun AuthScreen(
                 OutlinedTextField(
                     value = apiKey,
                     onValueChange = { apiKey = it },
-                    label = { Text("TorBox API key") },
+                    label = { Text(strings.apiKey) },
                     leadingIcon = { Icon(Icons.Filled.Key, contentDescription = null) },
                     trailingIcon = {
                         IconButton(onClick = { visible = !visible }) {
@@ -125,7 +134,7 @@ fun AuthScreen(
                 }
                 Spacer(Modifier.height(18.dp))
                 PrimaryButton(
-                    text = if (connecting) "Validating…" else "Connect account",
+                    text = if (connecting) "…" else strings.connect,
                     onClick = { onConnect(apiKey) },
                     modifier = Modifier.fillMaxWidth(),
                     icon = Icons.Filled.Lock,
@@ -136,8 +145,11 @@ fun AuthScreen(
         }
         Spacer(Modifier.height(22.dp))
         Text(
-            "The key never leaves this device except to api.torbox.app, " +
-                "and is never written to logs or source code.",
+            if (arabic)
+                "المفتاح لا يغادر هذا الجهاز إلا إلى api.torbox.app، ولا يُكتب في السجلات أو الكود."
+            else
+                "The key never leaves this device except to api.torbox.app, " +
+                    "and is never written to logs or source code.",
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.bodySmall
         )
