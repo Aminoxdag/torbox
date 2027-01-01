@@ -22,6 +22,8 @@ private val Context.dataStore by preferencesDataStore(name = "torbox_manager_pre
 
 enum class ThemeMode { DARK, AMOLED, LIGHT }
 
+enum class PlayerMode { ASK, INTERNAL, EXTERNAL }
+
 /**
  * Preferences via DataStore. The TorBox API key is encrypted with an
  * Android Keystore-backed AES-256-GCM key before it ever touches disk;
@@ -36,6 +38,7 @@ class SecureStore(private val context: Context) {
         val THEME = stringPreferencesKey("theme_mode")
         val NOTIFICATIONS = booleanPreferencesKey("notifications_enabled")
         val LANGUAGE = stringPreferencesKey("app_language")
+        val PLAYER_MODE = stringPreferencesKey("player_mode")
         val SERVER_EMAIL = stringPreferencesKey("server_email")
         val SERVER_REFRESH_CIPHER = stringPreferencesKey("server_refresh_cipher")
         val SERVER_REFRESH_IV = stringPreferencesKey("server_refresh_iv")
@@ -49,6 +52,23 @@ class SecureStore(private val context: Context) {
         context.dataStore.data.map { it[Keys.NOTIFICATIONS] ?: true }
 
     val language: Flow<String> = context.dataStore.data.map { it[Keys.LANGUAGE] ?: "ar" }
+
+    val playerMode: Flow<PlayerMode> = context.dataStore.data.map {
+        when (it[Keys.PLAYER_MODE]) {
+            "internal" -> PlayerMode.INTERNAL
+            "external" -> PlayerMode.EXTERNAL
+            else -> PlayerMode.ASK
+        }
+    }
+
+    suspend fun setPlayerMode(mode: PlayerMode) =
+        context.dataStore.edit {
+            it[Keys.PLAYER_MODE] = when (mode) {
+                PlayerMode.INTERNAL -> "internal"
+                PlayerMode.EXTERNAL -> "external"
+                PlayerMode.ASK -> "ask"
+            }
+        }
 
     suspend fun setLanguage(code: String) =
         context.dataStore.edit { it[Keys.LANGUAGE] = code }

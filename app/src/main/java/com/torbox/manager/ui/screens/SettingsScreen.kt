@@ -33,6 +33,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.torbox.manager.data.local.PlayerMode
 import com.torbox.manager.data.local.ThemeMode
 import com.torbox.manager.ui.AppLanguage
 import com.torbox.manager.ui.LocalStrings
@@ -49,6 +50,7 @@ fun SettingsScreen(state: UiState, viewModel: AppViewModel) {
     val strings = LocalStrings.current
     val language by viewModel.language.collectAsState()
     val serverEmail by viewModel.serverEmail.collectAsState()
+    val playerMode by viewModel.playerMode.collectAsState()
     val arabic = language == AppLanguage.ARABIC
     var linkEmail by remember { mutableStateOf("") }
     var linkPassword by remember { mutableStateOf("") }
@@ -129,6 +131,33 @@ fun SettingsScreen(state: UiState, viewModel: AppViewModel) {
             }
         }
 
+        item { SectionHeader(if (arabic) "المشغّل" else "Player") }
+        item {
+            PremiumCard(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(20.dp)) {
+                    Text(
+                        if (arabic)
+                            "عند الضغط على تشغيل: اسألني كل مرة، أو شغّل داخل التطبيق، أو افتح دائمًا مشغّلًا خارجيًا تختاره (QuantumMPV أو VLC مثلًا) بالرابط المباشر."
+                        else
+                            "When you press Play: ask every time, play in app, or always open an external player you choose with the direct link.",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    Spacer(Modifier.height(14.dp))
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(
+                            listOf(
+                                PlayerMode.ASK to if (arabic) "اسألني" else "Ask me",
+                                PlayerMode.EXTERNAL to if (arabic) "مشغّل خارجي" else "External",
+                                PlayerMode.INTERNAL to if (arabic) "داخل التطبيق" else "In app"
+                            )
+                        ) { (mode, label) ->
+                            Chip(label, playerMode == mode) { viewModel.setPlayerMode(mode) }
+                        }
+                    }
+                }
+            }
+        }
         item { SectionHeader(strings.downloads) }
         item {
             PremiumCard(Modifier.fillMaxWidth()) {
@@ -292,7 +321,7 @@ fun SettingsScreen(state: UiState, viewModel: AppViewModel) {
         item {
             PremiumCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(20.dp)) {
-                    Text("Torbox Manager 1.2.0", style = MaterialTheme.typography.titleMedium)
+                    Text("Torbox Manager 1.3.0", style = MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.height(6.dp))
                     Text(
                         "Native Android app (Kotlin + Jetpack Compose) using the official " +

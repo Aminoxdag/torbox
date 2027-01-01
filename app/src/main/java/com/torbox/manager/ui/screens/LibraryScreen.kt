@@ -89,6 +89,7 @@ fun LibraryScreen(
     val itemCategories by viewModel.itemCategories.collectAsState()
     val favoriteKeys = favorites.map { "${it.type}:${it.itemId}" }.toSet()
 
+    var visibleCount by remember(filter, sort, categoryId) { mutableStateOf(48) }
     val filtered = remember(state.items, filter, sort, favoriteKeys, categoryId, itemCategories) {
         var list = state.items
         list = when (filter) {
@@ -229,13 +230,22 @@ fun LibraryScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                     modifier = Modifier.fillMaxSize()
                 ) {
-                    gridItems(filtered, key = { it.key }) { item ->
+                    gridItems(filtered.take(visibleCount), key = { it.key }) { item ->
                         GridCard(
                             item = item,
                             favorite = item.key in favoriteKeys,
                             onFavorite = { viewModel.toggleFavorite(item) },
                             onClick = { onOpenItem(item) }
                         )
+                    }
+                    if (filtered.size > visibleCount) {
+                        item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(2) }) {
+                            com.torbox.manager.ui.GhostButton(
+                                "عرض المزيد (${filtered.size - visibleCount})",
+                                onClick = { visibleCount += 48 },
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
                     }
                     item { Spacer(Modifier.height(100.dp)) }
                 }
@@ -244,7 +254,7 @@ fun LibraryScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                     modifier = Modifier.fillMaxSize()
                 ) {
-                    items(filtered, key = { it.key }) { item ->
+                    items(filtered.take(visibleCount), key = { it.key }) { item ->
                         ItemCard(item, onClick = { onOpenItem(item) }) {
                             IconButton(onClick = { viewModel.toggleFavorite(item) }) {
                                 Icon(
@@ -255,6 +265,15 @@ fun LibraryScreen(
                                     else MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
+                        }
+                    }
+                    if (filtered.size > visibleCount) {
+                        item {
+                            com.torbox.manager.ui.GhostButton(
+                                "عرض المزيد (${filtered.size - visibleCount})",
+                                onClick = { visibleCount += 48 },
+                                modifier = Modifier.fillMaxWidth()
+                            )
                         }
                     }
                     item { Spacer(Modifier.height(100.dp)) }

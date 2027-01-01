@@ -58,6 +58,7 @@ import com.torbox.manager.data.api.DownloadFile
 import com.torbox.manager.data.api.DownloadItem
 import com.torbox.manager.data.api.ItemType
 import com.torbox.manager.ui.AnimatedProgress
+import com.torbox.manager.data.local.PlayerMode
 import com.torbox.manager.ui.AppViewModel
 import com.torbox.manager.ui.LocalStrings
 import com.torbox.manager.ui.Chip
@@ -100,6 +101,9 @@ fun DetailScreen(
     var renameText by remember(item.id) { mutableStateOf(item.name) }
     var tagsText by remember(item.id) { mutableStateOf(item.tags.joinToString(", ")) }
     var busy by remember { mutableStateOf(false) }
+    val playerMode by viewModel.playerMode.collectAsState()
+    var askFile by remember { mutableStateOf<DownloadFile?>(null) }
+    var showAskPlayer by remember { mutableStateOf(false) }
 
     fun copy(text: String, label: String) {
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
@@ -115,7 +119,7 @@ fun DetailScreen(
         }.onFailure { viewModel.showMessage("No app found to open that link.") }
     }
 
-    fun playFile(file: DownloadFile?) {
+    fun playInternal(file: DownloadFile?) {
         busy = true
         scope.launch {
             val url = viewModel.streamUrl(item, file?.id)
@@ -124,12 +128,53 @@ fun DetailScreen(
         }
     }
 
+    /**
+     * External player chosen by the user (QuantumMPV, VLC, ...). Uses the
+     * direct CDN file link — not HLS, which Essential plans cannot use —
+     * with the real file MIME type so players recognise it, and always
+     * shows Android's app chooser.
+     */
     fun playExternal(file: DownloadFile?) {
         busy = true
         scope.launch {
-            val url = viewModel.streamUrl(item, file?.id)
+            val url = viewModel.downloadLink(item, file?.id)
             busy = false
-            if (url != null) openUrl(url, "video/*")
+            if (url != null) {
+                val name = file?.displayName ?: item.mainVideoFile?.displayName ?: item.name
+                val mime = when (name.substringAfterLast('.', "").lowercase()) {
+                    "mp4", "m4v" -> "video/mp4"
+                    "mkv" -> "video/x-matroska"
+                    "avi" -> "video/x-msvideo"
+                    "mov" -> "video/quicktime"
+                    "webm" -> "video/webm"
+                    "ts" -> "video/mp2t"
+                    "wmv" -> "video/x-ms-wmv"
+                    else -> "video/*"
+                }
+                runCatching {
+                    val intent = Intent(Intent.ACTION_VIEW).apply {
+                        setDataAndType(Uri.parse(url), mime)
+                        putExtra(Intent.EXTRA_TITLE, displayTitle(item))
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                    context.startActivity(
+                        Intent.createChooser(intent, strings.externalPlayer)
+                    )
+                }.onFailure {
+                    viewModel.showMessage("لا يوجد مشغّل فيديو على الجهاز يفتح هذا الملف.")
+                }
+            }
+        }
+    }
+
+    fun playFile(file: DownloadFile?) {
+        when (playerMode) {
+            PlayerMode.INTERNAL -> playInternal(file)
+            PlayerMode.EXTERNAL -> playExternal(file)
+            PlayerMode.ASK -> {
+                askFile = file
+                showAskPlayer = true
+            }
         }
     }
 
@@ -442,6 +487,35 @@ fun DetailScreen(
             )
             Spacer(Modifier.height(110.dp))
         }
+    }
+
+    if (showAskPlayer) {
+        AlertDialog(
+            onDismissRequest = { showAskPlayer = false },
+            title = { Text(if (strings.play == "تشغيل") "تشغيل الفيديو" else "Play video") },
+            text = {
+                Text(
+                    if (strings.play == "تشغيل")
+                        "اختر المشغّل. تقدر تثبّت اختيارك من الإعدادات ← المشغّل."
+                    else
+                        "Choose a player. You can set a default in Settings."
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    showAskPlayer = false
+                    playExternal(askFile)
+                }) { Text(strings.externalPlayer) }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    showAskPlayer = false
+                    playInternal(askFile)
+                }) {
+                    Text(if (strings.play == "تشغيل") "داخل التطبيق" else "In app")
+                }
+            }
+        )
     }
 
     if (confirmDelete) {

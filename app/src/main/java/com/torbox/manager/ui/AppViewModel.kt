@@ -13,6 +13,7 @@ import com.torbox.manager.data.api.UserStats
 import com.torbox.manager.data.local.CategoryEntity
 import com.torbox.manager.data.local.FavoriteEntity
 import com.torbox.manager.data.local.ItemCategoryEntity
+import com.torbox.manager.data.local.PlayerMode
 import com.torbox.manager.data.local.ThemeMode
 import com.torbox.manager.di.AppContainer
 import kotlinx.coroutines.Job
@@ -64,6 +65,8 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
         store.refreshSeconds.stateIn(viewModelScope, SharingStarted.Eagerly, 30)
     val themeMode: StateFlow<ThemeMode> =
         store.themeMode.stateIn(viewModelScope, SharingStarted.Eagerly, ThemeMode.DARK)
+    val playerMode: StateFlow<PlayerMode> =
+        store.playerMode.stateIn(viewModelScope, SharingStarted.Eagerly, PlayerMode.ASK)
     val language: StateFlow<AppLanguage> = store.language
         .map { code -> if (code == "en") AppLanguage.ENGLISH else AppLanguage.ARABIC }
         .stateIn(viewModelScope, SharingStarted.Eagerly, AppLanguage.ARABIC)
@@ -474,6 +477,10 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
             if (exists) dao.unassignCategory(item.type.apiName, item.id, categoryId)
             else dao.assignCategory(ItemCategoryEntity(item.type.apiName, item.id, categoryId))
         }
+    }
+
+    fun setPlayerMode(mode: PlayerMode) {
+        viewModelScope.launch { store.setPlayerMode(mode) }
     }
 
     fun setLanguage(language: AppLanguage) {

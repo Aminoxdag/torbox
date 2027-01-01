@@ -74,6 +74,7 @@ fun DownloadsScreen(
 ) {
     val strings = LocalStrings.current
     var filter by remember { mutableStateOf(DownloadFilter.ALL) }
+    var visibleCount by remember(filter) { mutableStateOf(48) }
     val filtered = remember(state.items, filter) {
         when (filter) {
             DownloadFilter.ALL -> state.items
@@ -207,8 +208,17 @@ fun DownloadsScreen(
                     )
                 }
             } else {
-                items(filtered, key = { it.key }) { item ->
+                items(filtered.take(visibleCount), key = { it.key }) { item ->
                     ItemCard(item, onClick = { onOpenItem(item) })
+                }
+                if (filtered.size > visibleCount) {
+                    item {
+                        com.torbox.manager.ui.GhostButton(
+                            "عرض المزيد (${filtered.size - visibleCount})",
+                            onClick = { visibleCount += 48 },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
                 }
             }
             item { Spacer(Modifier.height(110.dp)) }
