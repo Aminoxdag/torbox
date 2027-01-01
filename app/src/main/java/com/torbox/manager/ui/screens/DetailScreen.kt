@@ -84,7 +84,7 @@ fun DetailScreen(
     item: DownloadItem,
     viewModel: AppViewModel,
     onBack: () -> Unit,
-    onPlay: (String, String) -> Unit = { _, _ -> }
+    onPlay: (String, String, String) -> Unit = { _, _, _ -> }
 ) {
     val strings = LocalStrings.current
     val context = LocalContext.current
@@ -124,7 +124,7 @@ fun DetailScreen(
         scope.launch {
             val url = viewModel.streamUrl(item, file?.id)
             busy = false
-            if (url != null) onPlay(url, displayTitle(item))
+            if (url != null) onPlay(url, displayTitle(item), file?.displayName ?: item.mainVideoFile?.displayName ?: item.name)
         }
     }
 

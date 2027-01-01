@@ -152,7 +152,7 @@ private fun AppRoot(
     val state by viewModel.state.collectAsState()
     val snackbar = remember { SnackbarHostState() }
     var selectedItem by remember { mutableStateOf<DownloadItem?>(null) }
-    var playing by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var playing by remember { mutableStateOf<Triple<String, String, String>?>(null) }
     var showAdd by remember { mutableStateOf(false) }
 
     // Keep the detail screen in sync with refreshed data.
@@ -192,6 +192,7 @@ private fun AppRoot(
                     playing != null -> PlayerScreen(
                         streamUrl = playing!!.first,
                         title = playing!!.second,
+                        fileName = playing!!.third,
                         onBack = { playing = null }
                     )
                     state.checkingSession -> Splash()
@@ -210,7 +211,7 @@ private fun AppRoot(
                             item = selectedItem!!,
                             viewModel = viewModel,
                             onBack = { selectedItem = null },
-                            onPlay = { url, title -> playing = url to title }
+                            onPlay = { url, title, fileName -> playing = Triple(url, title, fileName) }
                         )
                     }
                     else -> MainTabs(

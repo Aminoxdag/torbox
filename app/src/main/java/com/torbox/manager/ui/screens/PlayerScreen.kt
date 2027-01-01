@@ -55,6 +55,7 @@ import com.torbox.manager.ui.theme.TorboxColors
 fun PlayerScreen(
     streamUrl: String,
     title: String,
+    fileName: String = "",
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
@@ -64,11 +65,47 @@ fun PlayerScreen(
     var retryKey by remember { mutableStateOf(0) }
 
     val player = remember(streamUrl, retryKey) {
-        ExoPlayer.Builder(context).build().apply {
-            setMediaItem(MediaItem.fromUri(streamUrl))
-            playWhenReady = true
-            prepare()
+        // Decoder fallback + extension renderers: simple MP4/MKV files play
+        // in-app on the phone's hardware decoders; exotic audio (DTS etc.)
+        // still belongs in an external player like QuantumMPV.
+        val renderersFactory = androidx.media3.exoplayer.DefaultRenderersFactory(context)
+            .setExtensionRendererMode(
+                androidx.media3.exoplayer.DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON
+            )
+            .setEnableDecoderFallback(true)
+        val httpFactory = androidx.media3.datasource.DefaultHttpDataSource.Factory()
+            .setUserAgent("TorboxManager/1.4.0 (Android)")
+            .setAllowCrossProtocolRedirects(true)
+            .setConnectTimeoutMs(20_000)
+            .setReadTimeoutMs(30_000)
+        val mediaSourceFactory =
+            androidx.media3.exoplayer.source.DefaultMediaSourceFactory(context)
+                .setDataSourceFactory(
+                    androidx.media3.datasource.DefaultDataSource.Factory(context, httpFactory)
+                )
+        val loadControl = androidx.media3.exoplayer.DefaultLoadControl.Builder()
+            .setBufferDurationsMs(30_000, 120_000, 2_500, 5_000)
+            .build()
+        val mime = when (fileName.substringAfterLast('.', "").lowercase()) {
+            "mp4", "m4v" -> androidx.media3.common.MimeTypes.VIDEO_MP4
+            "mkv" -> androidx.media3.common.MimeTypes.VIDEO_MATROSKA
+            "webm" -> androidx.media3.common.MimeTypes.VIDEO_WEBM
+            "mov" -> "video/quicktime"
+            "ts" -> androidx.media3.common.MimeTypes.VIDEO_MP2T
+            else -> null
         }
+        val mediaItem = MediaItem.Builder()
+            .setUri(streamUrl)
+            .apply { if (mime != null && !streamUrl.contains(".m3u8")) setMimeType(mime) }
+            .build()
+        ExoPlayer.Builder(context, renderersFactory)
+            .setMediaSourceFactory(mediaSourceFactory)
+            .setLoadControl(loadControl)
+            .build().apply {
+                setMediaItem(mediaItem)
+                playWhenReady = true
+                prepare()
+            }
     }
 
     DisposableEffect(player) {
@@ -178,6 +215,30 @@ fun PlayerScreen(
                     style = MaterialTheme.typography.bodyMedium
                 )
                 Spacer(Modifier.padding(vertical = 8.dp))
+                GhostButton(
+                    if (arabic) "فتح بمشغّل خارجي" else "Open in external player",
+                    onClick = {
+                        runCatching {
+                            val intent = android.content.Intent(
+                                android.content.Intent.ACTION_VIEW
+                            ).apply {
+                                setDataAndType(
+                                    android.net.Uri.parse(streamUrl), "video/*"
+                                )
+                                addFlags(
+                                    android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
+                                )
+                            }
+                            context.startActivity(
+                                android.content.Intent.createChooser(
+                                    intent,
+                                    if (arabic) "مشغّل خارجي" else "External player"
+                                )
+                            )
+                        }
+                    }
+                )
+                Spacer(Modifier.padding(vertical = 4.dp))
                 GhostButton(
                     if (arabic) "إعادة المحاولة" else "Retry",
                     onClick = {
