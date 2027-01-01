@@ -1,35 +1,70 @@
 package com.torbox.manager.ui.screens
 
 import android.app.Activity
+import android.app.PictureInPictureParams
+import android.content.Intent
 import android.content.pm.ActivityInfo
+import android.net.Uri
+import android.util.Rational
 import android.view.ViewGroup
 import android.view.WindowManager
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
+import androidx.compose.material.icons.filled.AspectRatio
+import androidx.compose.material.icons.filled.FastForward
+import androidx.compose.material.icons.filled.FastRewind
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.LockOpen
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PictureInPictureAlt
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Repeat
+import androidx.compose.material.icons.filled.RepeatOne
+import androidx.compose.material.icons.filled.ScreenRotation
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -41,15 +76,18 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
+import com.torbox.manager.ui.AppLanguage
 import com.torbox.manager.ui.GhostButton
 import com.torbox.manager.ui.LocalAppLanguage
-import com.torbox.manager.ui.AppLanguage
 import com.torbox.manager.ui.theme.TorboxColors
+import kotlinx.coroutines.delay
 
 /**
- * In-app fullscreen stream player (Media3 ExoPlayer + HLS from TorBox
- * /stream/createstream). Landscape, immersive, screen kept on.
+ * In-app fullscreen player with auto-hiding controls like the reference
+ * player: title bar disappears, double-tap seeks ±10s, PiP, aspect-ratio
+ * modes, portrait/landscape toggle, lock, and a ⋮ menu (speed, repeat).
  */
 @Composable
 fun PlayerScreen(
@@ -62,19 +100,36 @@ fun PlayerScreen(
     val arabic = LocalAppLanguage.current == AppLanguage.ARABIC
     var buffering by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
-    var retryKey by remember { mutableStateOf(0) }
+    var retryKey by remember { mutableIntStateOf(0) }
+    var controlsVisible by remember { mutableStateOf(true) }
+    var locked by remember { mutableStateOf(false) }
+    var playing by remember { mutableStateOf(true) }
+    var positionMs by remember { mutableLongStateOf(0L) }
+    var durationMs by remember { mutableLongStateOf(0L) }
+    var scrubbing by remember { mutableStateOf(false) }
+    var scrubValue by remember { mutableFloatStateOf(0f) }
+    var resizeMode by remember { mutableIntStateOf(AspectRatioFrameLayout.RESIZE_MODE_FIT) }
+    var portrait by remember { mutableStateOf(false) }
+    var speed by remember { mutableFloatStateOf(1f) }
+    var repeatOne by remember { mutableStateOf(false) }
+    var menuOpen by remember { mutableStateOf(false) }
+    var seekHint by remember { mutableStateOf<String?>(null) }
+    var seekHintKey by remember { mutableIntStateOf(0) }
+    var lastInteraction by remember { mutableLongStateOf(System.currentTimeMillis()) }
+
+    fun poke() {
+        lastInteraction = System.currentTimeMillis()
+        if (!locked) controlsVisible = true
+    }
 
     val player = remember(streamUrl, retryKey) {
-        // Decoder fallback + extension renderers: simple MP4/MKV files play
-        // in-app on the phone's hardware decoders; exotic audio (DTS etc.)
-        // still belongs in an external player like QuantumMPV.
         val renderersFactory = androidx.media3.exoplayer.DefaultRenderersFactory(context)
             .setExtensionRendererMode(
                 androidx.media3.exoplayer.DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON
             )
             .setEnableDecoderFallback(true)
         val httpFactory = androidx.media3.datasource.DefaultHttpDataSource.Factory()
-            .setUserAgent("TorboxManager/1.4.1 (Android)")
+            .setUserAgent("TorboxManager/1.5.0 (Android)")
             .setAllowCrossProtocolRedirects(true)
             .setConnectTimeoutMs(20_000)
             .setReadTimeoutMs(30_000)
@@ -113,6 +168,9 @@ fun PlayerScreen(
             override fun onPlaybackStateChanged(state: Int) {
                 buffering = state == Player.STATE_BUFFERING
             }
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                playing = isPlaying
+            }
             override fun onPlayerError(e: PlaybackException) {
                 buffering = false
                 error = e.message ?: "Playback error"
@@ -125,10 +183,34 @@ fun PlayerScreen(
         }
     }
 
+    LaunchedEffect(player) {
+        while (true) {
+            if (!scrubbing) positionMs = player.currentPosition.coerceAtLeast(0)
+            val d = player.duration
+            if (d > 0) durationMs = d
+            delay(500)
+        }
+    }
+
+    LaunchedEffect(lastInteraction, controlsVisible, playing, locked, menuOpen) {
+        if (controlsVisible && playing && !locked && !menuOpen) {
+            delay(3_000)
+            if (System.currentTimeMillis() - lastInteraction >= 2_900) {
+                controlsVisible = false
+            }
+        }
+    }
+
+    LaunchedEffect(seekHintKey) {
+        if (seekHint != null) {
+            delay(700)
+            seekHint = null
+        }
+    }
+
     DisposableEffect(Unit) {
         val activity = context as? Activity
         val previousOrientation = activity?.requestedOrientation
-        activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         activity?.window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         val controller = activity?.window?.let {
             WindowCompat.getInsetsController(it, it.decorView)
@@ -144,49 +226,64 @@ fun PlayerScreen(
         }
     }
 
+    LaunchedEffect(portrait) {
+        (context as? Activity)?.requestedOrientation =
+            if (portrait) ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+            else ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+    }
+
     BackHandler { onBack() }
 
-    Box(Modifier.fillMaxSize().background(Color.Black)) {
+    fun seekBy(deltaMs: Long) {
+        val target = (player.currentPosition + deltaMs).coerceIn(0, durationMs.coerceAtLeast(0))
+        player.seekTo(target)
+        positionMs = target
+        seekHint = if (deltaMs > 0) "+10" else "−10"
+        seekHintKey++
+    }
+
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(Color.Black)
+            .pointerInput(locked) {
+                detectTapGestures(
+                    onTap = {
+                        if (locked) {
+                            controlsVisible = !controlsVisible
+                            lastInteraction = System.currentTimeMillis()
+                        } else if (controlsVisible) {
+                            controlsVisible = false
+                        } else poke()
+                    },
+                    onDoubleTap = { offset ->
+                        if (!locked) {
+                            if (offset.x < size.width / 2f) seekBy(-10_000)
+                            else seekBy(10_000)
+                            poke()
+                        }
+                    }
+                )
+            }
+    ) {
         AndroidView(
             factory = { ctx ->
                 PlayerView(ctx).apply {
                     this.player = player
-                    useController = true
-                    setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
+                    useController = false
+                    setShowBuffering(PlayerView.SHOW_BUFFERING_NEVER)
                     layoutParams = ViewGroup.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT,
                         ViewGroup.LayoutParams.MATCH_PARENT
                     )
                 }
             },
-            update = { it.player = player },
+            update = {
+                it.player = player
+                it.resizeMode = resizeMode
+            },
             modifier = Modifier.fillMaxSize()
         )
-
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .background(Color.Black.copy(alpha = 0.45f))
-                .padding(horizontal = 8.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            IconButton(onClick = onBack) {
-                Icon(
-                    Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = "Back",
-                    tint = Color.White
-                )
-            }
-            Spacer(Modifier.width(4.dp))
-            Text(
-                title,
-                color = Color.White,
-                style = MaterialTheme.typography.titleMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f)
-            )
-        }
 
         if (buffering && error == null) {
             CircularProgressIndicator(
@@ -195,42 +292,333 @@ fun PlayerScreen(
             )
         }
 
+        seekHint?.let { hint ->
+            Box(
+                Modifier
+                    .align(
+                        if (hint.startsWith("+")) Alignment.CenterEnd
+                        else Alignment.CenterStart
+                    )
+                    .padding(horizontal = 48.dp)
+                    .background(Color.Black.copy(alpha = 0.55f), CircleShape)
+                    .padding(horizontal = 18.dp, vertical = 12.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        if (hint.startsWith("+")) Icons.Filled.FastForward
+                        else Icons.Filled.FastRewind,
+                        contentDescription = null,
+                        tint = Color.White
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Text(hint, color = Color.White, style = MaterialTheme.typography.titleMedium)
+                }
+            }
+        }
+
+        AnimatedVisibility(
+            visible = controlsVisible,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier.fillMaxSize()
+        ) {
+            Box(Modifier.fillMaxSize()) {
+                if (!locked) {
+                    Row(
+                        Modifier
+                            .align(Alignment.TopCenter)
+                            .fillMaxWidth()
+                            .background(
+                                Brush.verticalGradient(
+                                    listOf(Color.Black.copy(alpha = 0.65f), Color.Transparent)
+                                )
+                            )
+                            .padding(horizontal = 8.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        IconButton(onClick = onBack) {
+                            Icon(
+                                Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = "Back",
+                                tint = Color.White
+                            )
+                        }
+                        Text(
+                            title,
+                            color = Color.White,
+                            style = MaterialTheme.typography.titleMedium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Box {
+                            IconButton(onClick = { menuOpen = true; poke() }) {
+                                Icon(
+                                    Icons.Filled.MoreVert,
+                                    contentDescription = "More",
+                                    tint = Color.White
+                                )
+                            }
+                            DropdownMenu(
+                                expanded = menuOpen,
+                                onDismissRequest = { menuOpen = false }
+                            ) {
+                                Text(
+                                    if (arabic) "السرعة" else "Speed",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+                                )
+                                listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f).forEach { s ->
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(
+                                                (if (speed == s) "✓ " else "") +
+                                                    if (s == 1f) "1x" else "${s}x"
+                                            )
+                                        },
+                                        onClick = {
+                                            speed = s
+                                            player.setPlaybackSpeed(s)
+                                            menuOpen = false
+                                            poke()
+                                        }
+                                    )
+                                }
+                                DropdownMenuItem(
+                                    text = {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Icon(
+                                                if (repeatOne) Icons.Filled.RepeatOne
+                                                else Icons.Filled.Repeat,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(20.dp)
+                                            )
+                                            Spacer(Modifier.width(10.dp))
+                                            Text(
+                                                (if (repeatOne) "✓ " else "") +
+                                                    if (arabic) "إعادة الفيديو" else "Repeat video"
+                                            )
+                                        }
+                                    },
+                                    onClick = {
+                                        repeatOne = !repeatOne
+                                        player.repeatMode =
+                                            if (repeatOne) Player.REPEAT_MODE_ONE
+                                            else Player.REPEAT_MODE_OFF
+                                        menuOpen = false
+                                        poke()
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    text = {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Icon(
+                                                Icons.AutoMirrored.Filled.OpenInNew,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(20.dp)
+                                            )
+                                            Spacer(Modifier.width(10.dp))
+                                            Text(
+                                                if (arabic) "فتح بمشغّل خارجي"
+                                                else "Open in external player"
+                                            )
+                                        }
+                                    },
+                                    onClick = {
+                                        menuOpen = false
+                                        runCatching {
+                                            val intent = Intent(Intent.ACTION_VIEW).apply {
+                                                setDataAndType(Uri.parse(streamUrl), "video/*")
+                                                addFlags(
+                                                    Intent.FLAG_GRANT_READ_URI_PERMISSION
+                                                )
+                                            }
+                                            context.startActivity(
+                                                Intent.createChooser(
+                                                    intent,
+                                                    if (arabic) "مشغّل خارجي"
+                                                    else "External player"
+                                                )
+                                            )
+                                        }
+                                    }
+                                )
+                            }
+                        }
+                    }
+
+                    IconButton(
+                        onClick = {
+                            if (player.isPlaying) player.pause() else player.play()
+                            poke()
+                        },
+                        modifier = Modifier
+                            .align(Alignment.Center)
+                            .size(72.dp)
+                            .background(Color.Black.copy(alpha = 0.45f), CircleShape)
+                    ) {
+                        Icon(
+                            if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                            contentDescription = if (playing) "Pause" else "Play",
+                            tint = Color.White,
+                            modifier = Modifier.size(44.dp)
+                        )
+                    }
+
+                    Column(
+                        Modifier
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .background(
+                                Brush.verticalGradient(
+                                    listOf(Color.Transparent, Color.Black.copy(alpha = 0.7f))
+                                )
+                            )
+                            .padding(horizontal = 16.dp, vertical = 8.dp)
+                    ) {
+                        val progress = when {
+                            scrubbing -> scrubValue
+                            durationMs > 0 -> positionMs.toFloat() / durationMs
+                            else -> 0f
+                        }
+                        Slider(
+                            value = progress.coerceIn(0f, 1f),
+                            onValueChange = {
+                                scrubbing = true
+                                scrubValue = it
+                                poke()
+                            },
+                            onValueChangeFinished = {
+                                if (durationMs > 0) {
+                                    val target = (scrubValue * durationMs).toLong()
+                                    player.seekTo(target)
+                                    positionMs = target
+                                }
+                                scrubbing = false
+                                poke()
+                            },
+                            colors = SliderDefaults.colors(
+                                thumbColor = Color.White,
+                                activeTrackColor = TorboxColors.Primary,
+                                inactiveTrackColor = Color.White.copy(alpha = 0.35f)
+                            ),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                "${formatTime(if (scrubbing) (scrubValue * durationMs).toLong() else positionMs)} / ${formatTime(durationMs)}",
+                                color = Color.White,
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                            Row {
+                                IconButton(onClick = {
+                                    poke()
+                                    runCatching {
+                                        val activity = context as Activity
+                                        val params = PictureInPictureParams.Builder()
+                                            .setAspectRatio(Rational(16, 9))
+                                            .build()
+                                        activity.enterPictureInPictureMode(params)
+                                    }
+                                }) {
+                                    Icon(
+                                        Icons.Filled.PictureInPictureAlt,
+                                        contentDescription = "Picture in picture",
+                                        tint = Color.White
+                                    )
+                                }
+                                IconButton(onClick = {
+                                    resizeMode = when (resizeMode) {
+                                        AspectRatioFrameLayout.RESIZE_MODE_FIT ->
+                                            AspectRatioFrameLayout.RESIZE_MODE_FILL
+                                        AspectRatioFrameLayout.RESIZE_MODE_FILL ->
+                                            AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+                                        else -> AspectRatioFrameLayout.RESIZE_MODE_FIT
+                                    }
+                                    seekHint = when (resizeMode) {
+                                        AspectRatioFrameLayout.RESIZE_MODE_FILL ->
+                                            if (arabic) "ملء" else "Fill"
+                                        AspectRatioFrameLayout.RESIZE_MODE_ZOOM ->
+                                            if (arabic) "تكبير" else "Zoom"
+                                        else -> if (arabic) "احتواء" else "Fit"
+                                    }
+                                    seekHintKey++
+                                    poke()
+                                }) {
+                                    Icon(
+                                        Icons.Filled.AspectRatio,
+                                        contentDescription = "Aspect ratio",
+                                        tint = Color.White
+                                    )
+                                }
+                                IconButton(onClick = {
+                                    portrait = !portrait
+                                    poke()
+                                }) {
+                                    Icon(
+                                        Icons.Filled.ScreenRotation,
+                                        contentDescription = "Rotate",
+                                        tint = Color.White
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                IconButton(
+                    onClick = {
+                        locked = !locked
+                        controlsVisible = true
+                        lastInteraction = System.currentTimeMillis()
+                    },
+                    modifier = Modifier
+                        .align(Alignment.CenterEnd)
+                        .padding(end = 10.dp)
+                        .background(Color.Black.copy(alpha = 0.45f), CircleShape)
+                ) {
+                    Icon(
+                        if (locked) Icons.Filled.Lock else Icons.Filled.LockOpen,
+                        contentDescription = "Lock controls",
+                        tint = Color.White
+                    )
+                }
+            }
+        }
+
         error?.let { message ->
             Column(
                 Modifier
                     .align(Alignment.Center)
-                    .background(Color.Black.copy(alpha = 0.75f))
                     .padding(24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
-                    if (arabic) "تعذّر تشغيل الستريم" else "Could not play this stream",
+                    if (arabic) "تعذّر التشغيل داخل التطبيق" else "In-app playback failed",
                     color = Color.White,
-                    style = MaterialTheme.typography.titleLarge
+                    style = MaterialTheme.typography.titleMedium
                 )
-                Spacer(Modifier.padding(vertical = 4.dp))
+                Spacer(Modifier.height(8.dp))
                 Text(
                     message,
-                    color = Color.White.copy(alpha = 0.75f),
+                    color = Color.White.copy(alpha = 0.8f),
                     style = MaterialTheme.typography.bodyMedium
                 )
-                Spacer(Modifier.padding(vertical = 8.dp))
+                Spacer(Modifier.height(16.dp))
                 GhostButton(
                     if (arabic) "فتح بمشغّل خارجي" else "Open in external player",
                     onClick = {
                         runCatching {
-                            val intent = android.content.Intent(
-                                android.content.Intent.ACTION_VIEW
-                            ).apply {
-                                setDataAndType(
-                                    android.net.Uri.parse(streamUrl), "video/*"
-                                )
-                                addFlags(
-                                    android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
-                                )
+                            val intent = Intent(Intent.ACTION_VIEW).apply {
+                                setDataAndType(Uri.parse(streamUrl), "video/*")
+                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                             }
                             context.startActivity(
-                                android.content.Intent.createChooser(
+                                Intent.createChooser(
                                     intent,
                                     if (arabic) "مشغّل خارجي" else "External player"
                                 )
@@ -238,7 +626,7 @@ fun PlayerScreen(
                         }
                     }
                 )
-                Spacer(Modifier.padding(vertical = 4.dp))
+                Spacer(Modifier.height(8.dp))
                 GhostButton(
                     if (arabic) "إعادة المحاولة" else "Retry",
                     onClick = {
@@ -250,4 +638,14 @@ fun PlayerScreen(
             }
         }
     }
+}
+
+private fun formatTime(ms: Long): String {
+    if (ms <= 0) return "00:00"
+    val totalSeconds = ms / 1000
+    val hours = totalSeconds / 3600
+    val minutes = (totalSeconds % 3600) / 60
+    val seconds = totalSeconds % 60
+    return if (hours > 0) "%d:%02d:%02d".format(hours, minutes, seconds)
+    else "%02d:%02d".format(minutes, seconds)
 }

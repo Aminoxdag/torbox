@@ -7,7 +7,7 @@ Not a website, not a WebView — Kotlin + Jetpack Compose + Material 3.
 
 ## Download
 
-Grab the latest APK from [Releases](../../releases) (`TorboxManager-1.4.1.apk`),
+Grab the latest APK from [Releases](../../releases) (`TorboxManager-1.5.0.apk`),
 install it, and paste your TorBox API key from torbox.app → Settings.
 The key is validated against the official API and stored encrypted with
 Android Keystore on the device only. It is never logged or sent anywhere
