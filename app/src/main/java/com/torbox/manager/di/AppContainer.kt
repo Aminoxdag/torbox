@@ -14,6 +14,7 @@ import java.util.concurrent.TimeUnit
 
 /** Manual dependency injection: one container, created by the Application. */
 class AppContainer(context: Context) {
+    val context: Context = context.applicationContext
 
     val secureStore = SecureStore(context.applicationContext)
 

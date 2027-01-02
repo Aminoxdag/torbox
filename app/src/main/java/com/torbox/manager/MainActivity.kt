@@ -221,6 +221,57 @@ private fun AppRoot(
                         onOpenItem = { selectedItem = it }
                     )
                 }
+                val updateInfo by viewModel.updateInfo.collectAsState()
+                val updateProgress by viewModel.updateProgress.collectAsState()
+                updateInfo?.let { info ->
+                    if (playing == null) {
+                        androidx.compose.foundation.layout.Row(
+                            Modifier
+                                .align(Alignment.BottomCenter)
+                                .padding(horizontal = 16.dp, vertical = 96.dp)
+                                .fillMaxWidth()
+                                .clip(androidx.compose.foundation.shape.RoundedCornerShape(20.dp))
+                                .background(TorboxColors.Primary)
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    "تحديث متوفر ${info.version}",
+                                    color = Color(0xFF032117),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = androidx.compose.ui.text.font.FontWeight.Bold
+                                )
+                                Text(
+                                    if (updateProgress != null)
+                                        "جارٍ التنزيل… ${updateProgress}%"
+                                    else "اضغط تحديث وسيُثبّت فوق نسختك دون فقدان بياناتك",
+                                    color = Color(0xFF032117).copy(alpha = 0.75f),
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                            }
+                            androidx.compose.material3.TextButton(
+                                onClick = { viewModel.downloadAndInstallUpdate() },
+                                enabled = updateProgress == null
+                            ) {
+                                Text(
+                                    "حدّث",
+                                    color = Color(0xFF032117),
+                                    fontWeight = androidx.compose.ui.text.font.FontWeight.Black
+                                )
+                            }
+                            androidx.compose.material3.IconButton(
+                                onClick = { viewModel.dismissUpdate() }
+                            ) {
+                                Icon(
+                                    androidx.compose.material.icons.Icons.Filled.Close,
+                                    contentDescription = "Dismiss",
+                                    tint = Color(0xFF032117)
+                                )
+                            }
+                        }
+                    }
+                }
                 if (state.loading && state.connected && selectedItem == null) {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         CircularProgressIndicator(color = TorboxColors.Primary)
