@@ -6,6 +6,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -13,7 +14,6 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -21,11 +21,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CloudDone
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.Movie
-import androidx.compose.material.icons.filled.Tv
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -35,7 +31,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -43,21 +43,24 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
+import coil.request.ImageRequest
+import com.torbox.manager.data.Posters
 import com.torbox.manager.data.api.DownloadItem
 import com.torbox.manager.ui.theme.TorboxColors
-import com.torbox.manager.util.cleanTitle
 import com.torbox.manager.util.displayTitle
 import com.torbox.manager.util.extractQuality
 import com.torbox.manager.util.extractYear
 import com.torbox.manager.util.formatBytes
 import com.torbox.manager.util.formatEta
 import com.torbox.manager.util.formatSpeed
-import com.torbox.manager.util.isTvShow
 import com.torbox.manager.util.prettyState
-import kotlin.math.abs
 
 @Composable
 fun GradientBackground(content: @Composable () -> Unit) {
@@ -85,9 +88,9 @@ fun PremiumCard(
 ) {
     val scheme = MaterialTheme.colorScheme
     var boxModifier = modifier
-        .clip(RoundedCornerShape(22.dp))
+        .clip(RoundedCornerShape(16.dp))
         .background(scheme.surface)
-        .border(1.dp, scheme.outline.copy(alpha = 0.8f), RoundedCornerShape(22.dp))
+        .border(1.dp, scheme.outline, RoundedCornerShape(16.dp))
     if (onClick != null) boxModifier = boxModifier.clickable { onClick() }
     Box(boxModifier) { content() }
 }
@@ -107,14 +110,14 @@ fun PrimaryButton(
         modifier = modifier.height(54.dp),
         shape = RoundedCornerShape(16.dp),
         colors = ButtonDefaults.buttonColors(
-            containerColor = Color(0xFF124333),
-            contentColor = Color(0xFFE6F4EC),
-            disabledContainerColor = Color(0xFF124333).copy(alpha = 0.45f)
+            containerColor = TorboxColors.Primary,
+            contentColor = Color(0xFF032117),
+            disabledContainerColor = TorboxColors.Primary.copy(alpha = 0.35f)
         )
     ) {
         if (loading) {
             CircularProgressIndicator(
-                Modifier.size(20.dp), color = Color(0xFFE6F4EC), strokeWidth = 2.5.dp
+                Modifier.size(20.dp), color = Color(0xFF032117), strokeWidth = 2.5.dp
             )
             Spacer(Modifier.width(10.dp))
         } else if (icon != null) {
@@ -177,8 +180,7 @@ fun SectionHeader(title: String, actionText: String? = null, onAction: (() -> Un
                 modifier = Modifier
                     .clip(RoundedCornerShape(10.dp))
                     .clickable { onAction() }
-                    .heightIn(min = 48.dp)
-                    .padding(horizontal = 8.dp, vertical = 12.dp)
+                    .padding(horizontal = 8.dp, vertical = 4.dp)
             )
         }
     }
@@ -197,8 +199,7 @@ fun Chip(text: String, selected: Boolean, count: Int? = null, onClick: () -> Uni
                 RoundedCornerShape(50)
             )
             .clickable { onClick() }
-            .heightIn(min = 48.dp)
-            .padding(horizontal = 15.dp, vertical = 13.dp)
+            .padding(horizontal = 15.dp, vertical = 9.dp)
     ) {
         Text(
             if (count != null) "$text  $count" else text,
@@ -233,67 +234,179 @@ fun StatusPill(item: DownloadItem) {
     }
 }
 
-/** Uses neutral media metadata only; no artwork is fabricated when a poster is absent. */
+/**
+ * Card cover: a real Cinemeta poster when one confidently matches (loaded
+ * lazily per visible card via [Posters]), otherwise a rich generated cover
+ * — deterministic dark gradient per title, big initial letter, title at
+ * the bottom — so unmatched titles still look designed, never empty.
+ *
+ * Airlock items are unmistakable with or without a poster: navy + gold,
+ * 2dp gold border, gold lock medallion at the top-end (below the strip),
+ * and a full-width "saved forever" strip across the top. The quality
+ * badge stays bottom-start; nothing overlaps anything. No heart, ever.
+ */
 @Composable
 fun CoverArt(item: DownloadItem, modifier: Modifier = Modifier) {
     val strings = LocalStrings.current
+    val context = LocalContext.current
+    val title = displayTitle(item)
     val quality = extractQuality(item.name) ?: extractQuality(item.mainVideoFile?.displayName ?: "")
-    Box(
+
+    var posterUrl by remember(item.key) { mutableStateOf(Posters.peek(item)) }
+    LaunchedEffect(item.key) {
+        posterUrl = Posters.posterFor(context, item)
+    }
+
+    val palettes = listOf(
+        listOf(Color(0xFF123B33), Color(0xFF0A2420), Color(0xFF051210)), // deep teal
+        listOf(Color(0xFF33204A), Color(0xFF1E1233), Color(0xFF0E0819)), // plum
+        listOf(Color(0xFF4A1F24), Color(0xFF2E1216), Color(0xFF17080A)), // burgundy
+        listOf(Color(0xFF1D2A4A), Color(0xFF121B33), Color(0xFF080D1A)), // navy
+        listOf(Color(0xFF1E3A24), Color(0xFF122417), Color(0xFF08120B)), // forest
+        listOf(Color(0xFF4A3418), Color(0xFF2E2010), Color(0xFF171006)), // amber brown
+        listOf(Color(0xFF2C3542), Color(0xFF1B212B), Color(0xFF0D1016)), // slate
+        listOf(Color(0xFF40202E), Color(0xFF28141E), Color(0xFF140A0F))  // maroon rose
+    )
+    val gradientColors = if (item.airlocked) {
+        listOf(Color(0xFF1B2A52), Color(0xFF101C3D), Color(0xFF080F24))
+    } else {
+        palettes[(title.hashCode() and Int.MAX_VALUE) % palettes.size]
+    }
+    val gold = Color(0xFFF0C04A)
+    val navy = Color(0xFF0D1B3E)
+
+    BoxWithConstraints(
         modifier
             .clip(RoundedCornerShape(14.dp))
-            .background(Color(0xFF101411))
-            .border(
-                1.dp,
-                MaterialTheme.colorScheme.outline.copy(alpha = 0.75f),
-                RoundedCornerShape(14.dp)
-            )
+            .background(Brush.linearGradient(gradientColors))
     ) {
-        Icon(
-            if (isTvShow(item.name)) Icons.Filled.Tv else Icons.Filled.Movie,
-            contentDescription = null,
-            tint = Color(0xFF829087),
-            modifier = Modifier.size(24.dp).align(Alignment.Center)
+        val wide = maxWidth >= 72.dp
+        // Generated cover underneath: shows while the poster loads and
+        // stays as the final cover when there is no confident match.
+        Box(
+            Modifier.fillMaxSize().background(
+                Brush.linearGradient(
+                    listOf(Color.White.copy(alpha = 0.07f), Color.Transparent)
+                )
+            )
         )
+        Text(
+            title.firstOrNull { it.isLetter() }?.uppercase() ?: "T",
+            color = if (item.airlocked) gold.copy(alpha = 0.4f)
+            else Color.White.copy(alpha = 0.22f),
+            fontSize = if (wide) 64.sp else 34.sp,
+            fontWeight = FontWeight.Black,
+            modifier = Modifier
+                .align(Alignment.Center)
+                .padding(bottom = if (wide) 26.dp else 0.dp)
+        )
+        if (posterUrl == null && wide) {
+            Text(
+                title,
+                color = Color.White.copy(alpha = 0.92f),
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Bold,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(start = 10.dp, end = 10.dp, bottom = if (quality != null) 30.dp else 10.dp)
+            )
+        }
+        if (posterUrl != null) {
+            AsyncImage(
+                model = ImageRequest.Builder(context)
+                    .data(posterUrl)
+                    .crossfade(300)
+                    .build(),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+            // Bottom scrim so the quality badge stays readable on bright art.
+            Box(
+                Modifier.fillMaxSize().background(
+                    Brush.verticalGradient(
+                        0.55f to Color.Transparent,
+                        1f to Color.Black.copy(alpha = 0.55f)
+                    )
+                )
+            )
+            if (item.airlocked) {
+                // Navy wash keeps Airlock distinct even over a real poster.
+                Box(Modifier.fillMaxSize().background(navy.copy(alpha = 0.18f)))
+            }
+        }
         if (item.airlocked) {
-            Row(
+            if (wide) {
+                Row(
+                    Modifier
+                        .align(Alignment.TopCenter)
+                        .fillMaxWidth()
+                        .background(navy.copy(alpha = 0.94f))
+                        .padding(horizontal = 6.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center
+                ) {
+                    Icon(
+                        Icons.Filled.Lock, contentDescription = null,
+                        tint = gold, modifier = Modifier.size(11.dp)
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Text(
+                        strings.savedAlways,
+                        color = gold,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+            Box(
                 Modifier
-                    .align(Alignment.TopStart)
-                    .padding(8.dp)
-                    .clip(RoundedCornerShape(50))
-                    .background(Color(0xFF1A211C))
-                    .padding(horizontal = 9.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically
+                    .align(Alignment.TopEnd)
+                    .padding(
+                        end = 6.dp,
+                        top = if (wide) 28.dp else 6.dp
+                    )
+                    .size(if (wide) 28.dp else 20.dp)
+                    .clip(CircleShape)
+                    .background(gold),
+                contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    Icons.Filled.Lock, contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(12.dp)
-                )
-                Spacer(Modifier.width(4.dp))
-                Text(
-                    strings.savedAlways,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.labelSmall
+                    Icons.Filled.Lock, contentDescription = "Airlocked",
+                    tint = navy,
+                    modifier = Modifier.size(if (wide) 16.dp else 12.dp)
                 )
             }
         }
         if (quality != null) {
             Box(
                 Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(8.dp)
-                    .clip(RoundedCornerShape(9.dp))
-                    .background(Color(0xFF1A211C))
-                    .padding(horizontal = 8.dp, vertical = 3.dp)
+                    .align(Alignment.BottomStart)
+                    .padding(7.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(Color(0xFFF5B83D))
+                    .padding(horizontal = 7.dp, vertical = 2.dp)
             ) {
                 Text(
                     quality,
-                    color = Color(0xFFE6F4EC),
+                    color = Color(0xFF1A1200),
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.Bold
                 )
             }
         }
+        // Border last, as an overlay, so the poster image cannot cover it.
+        Box(
+            Modifier.fillMaxSize().border(
+                if (item.airlocked) 2.dp else 1.dp,
+                if (item.airlocked) gold else Color.White.copy(alpha = 0.08f),
+                RoundedCornerShape(14.dp)
+            )
+        )
     }
 }
 
@@ -431,41 +544,18 @@ fun StatCard(
 }
 
 
-/** Grid media card with a neutral type icon when item data has no real artwork. */
+/** Poster card: 2:3 cover, title + year/quality below. No overlays. */
 @Composable
 fun PosterCard(
     item: DownloadItem,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    favorite: Boolean? = null,
-    onFavorite: (() -> Unit)? = null
+    modifier: Modifier = Modifier
 ) {
     Column(modifier.clickable { onClick() }) {
-        Box {
-            CoverArt(
-                item,
-                Modifier.fillMaxWidth().aspectRatio(2f / 3f)
-            )
-            if (favorite != null && onFavorite != null) {
-                Box(
-                    Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(6.dp)
-                        .size(48.dp)
-                        .clip(CircleShape)
-                        .background(Color.Black.copy(alpha = 0.45f))
-                        .clickable { onFavorite() },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        if (favorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
-                        contentDescription = "Favorite",
-                        tint = if (favorite) TorboxColors.Danger else Color.White,
-                        modifier = Modifier.size(16.dp)
-                    )
-                }
-            }
-        }
+        CoverArt(
+            item,
+            Modifier.fillMaxWidth().aspectRatio(2f / 3f)
+        )
         Spacer(Modifier.height(8.dp))
         Text(
             displayTitle(item),

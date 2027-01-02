@@ -13,8 +13,8 @@ android {
         applicationId = "com.torbox.manager.preview"
         minSdk = 26
         targetSdk = 35
-        versionCode = 5
-        versionName = "2.0.2-preview"
+        versionCode = 3
+        versionName = "1.9.2-preview"
         vectorDrawables { useSupportLibrary = true }
     }
 
@@ -83,10 +83,10 @@ dependencies {
     implementation("com.squareup.retrofit2:retrofit:2.11.0")
     implementation("com.squareup.retrofit2:converter-gson:2.11.0")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    implementation("io.coil-kt:coil-compose:2.7.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
     implementation("androidx.media3:media3-exoplayer:1.5.1")
     implementation("androidx.media3:media3-exoplayer-hls:1.5.1")
     implementation("androidx.media3:media3-ui:1.5.1")
-    testImplementation("junit:junit:4.13.2")
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
