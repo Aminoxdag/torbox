@@ -14,6 +14,9 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import android.content.Context
+import android.media.AudioManager
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -124,6 +127,9 @@ fun PlayerScreen(
     var seekHint by remember { mutableStateOf<String?>(null) }
     var seekHintKey by remember { mutableIntStateOf(0) }
     var lastInteraction by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    var dragSide by remember { mutableStateOf<Boolean?>(null) } // true=right volume, false=left brightness
+    var dragStartValue by remember { mutableFloatStateOf(0f) }
+    var dragTotal by remember { mutableFloatStateOf(0f) }
 
     fun poke() {
         lastInteraction = System.currentTimeMillis()
@@ -137,7 +143,7 @@ fun PlayerScreen(
             )
             .setEnableDecoderFallback(true)
         val httpFactory = androidx.media3.datasource.DefaultHttpDataSource.Factory()
-            .setUserAgent("TorboxManager/1.7.0 (Android)")
+            .setUserAgent("TorboxManager/1.7.1 (Android)")
             .setAllowCrossProtocolRedirects(true)
             .setConnectTimeoutMs(20_000)
             .setReadTimeoutMs(30_000)
@@ -230,6 +236,11 @@ fun PlayerScreen(
             activity?.requestedOrientation =
                 previousOrientation ?: ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
             activity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            activity?.window?.let { window ->
+                val attrs = window.attributes
+                attrs.screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+                window.attributes = attrs
+            }
             controller?.show(WindowInsetsCompat.Type.systemBars())
         }
     }
@@ -273,6 +284,51 @@ fun PlayerScreen(
                     }
                 )
             }
+            .pointerInput(locked) {
+                if (locked) return@pointerInput
+                val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+                detectVerticalDragGestures(
+                    onDragStart = { offset ->
+                        dragSide = offset.x > size.width / 2f
+                        dragTotal = 0f
+                        dragStartValue = if (dragSide == true) {
+                            val max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+                            if (max > 0) audio.getStreamVolume(AudioManager.STREAM_MUSIC)
+                                .toFloat() / max else 0f
+                        } else {
+                            val current = (context as? Activity)?.window?.attributes
+                                ?.screenBrightness ?: -1f
+                            if (current in 0f..1f) current else 0.5f
+                        }
+                    },
+                    onVerticalDrag = { change, dragAmount ->
+                        change.consume()
+                        dragTotal += dragAmount
+                        // Full-height swipe = full range; up increases.
+                        val delta = -dragTotal / size.height.toFloat()
+                        val value = (dragStartValue + delta).coerceIn(0f, 1f)
+                        if (dragSide == true) {
+                            val max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+                            audio.setStreamVolume(
+                                AudioManager.STREAM_MUSIC,
+                                (value * max).toInt().coerceIn(0, max),
+                                0
+                            )
+                            seekHint = "🔊 ${(value * 100).toInt()}%"
+                        } else {
+                            (context as? Activity)?.window?.let { window ->
+                                val attrs = window.attributes
+                                attrs.screenBrightness = value.coerceIn(0.01f, 1f)
+                                window.attributes = attrs
+                            }
+                            seekHint = "☀️ ${(value * 100).toInt()}%"
+                        }
+                        seekHintKey++
+                    },
+                    onDragEnd = { dragSide = null },
+                    onDragCancel = { dragSide = null }
+                )
+            }
     ) {
         AndroidView(
             factory = { ctx ->
@@ -304,21 +360,26 @@ fun PlayerScreen(
             Box(
                 Modifier
                     .align(
-                        if (hint.startsWith("+")) Alignment.CenterEnd
-                        else Alignment.CenterStart
+                        when {
+                            hint.contains("%") -> Alignment.Center
+                            hint.startsWith("+") -> Alignment.CenterEnd
+                            else -> Alignment.CenterStart
+                        }
                     )
                     .padding(horizontal = 48.dp)
                     .background(Color.Black.copy(alpha = 0.55f), CircleShape)
                     .padding(horizontal = 18.dp, vertical = 12.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        if (hint.startsWith("+")) Icons.Filled.FastForward
-                        else Icons.Filled.FastRewind,
-                        contentDescription = null,
-                        tint = Color.White
-                    )
-                    Spacer(Modifier.width(4.dp))
+                    if (!hint.contains("%")) {
+                        Icon(
+                            if (hint.startsWith("+")) Icons.Filled.FastForward
+                            else Icons.Filled.FastRewind,
+                            contentDescription = null,
+                            tint = Color.White
+                        )
+                        Spacer(Modifier.width(4.dp))
+                    }
                     Text(hint, color = Color.White, style = MaterialTheme.typography.titleMedium)
                 }
             }
