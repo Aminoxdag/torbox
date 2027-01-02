@@ -14,7 +14,11 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.filled.BrightnessHigh
+import androidx.compose.foundation.layout.fillMaxHeight
 import android.content.Context
 import android.media.AudioManager
 import androidx.compose.foundation.layout.Arrangement
@@ -72,6 +76,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
@@ -130,6 +135,11 @@ fun PlayerScreen(
     var dragSide by remember { mutableStateOf<Boolean?>(null) } // true=right volume, false=left brightness
     var dragStartValue by remember { mutableFloatStateOf(0f) }
     var dragTotal by remember { mutableFloatStateOf(0f) }
+    var levelValue by remember { mutableFloatStateOf<Float?>(null) }
+    var levelIsVolume by remember { mutableStateOf(true) }
+    var scrubStartMs by remember { mutableLongStateOf(0L) }
+    var scrubTotalX by remember { mutableFloatStateOf(0f) }
+    var scrubTargetMs by remember { mutableStateOf<Long?>(null) }
 
     fun poke() {
         lastInteraction = System.currentTimeMillis()
@@ -143,7 +153,7 @@ fun PlayerScreen(
             )
             .setEnableDecoderFallback(true)
         val httpFactory = androidx.media3.datasource.DefaultHttpDataSource.Factory()
-            .setUserAgent("TorboxManager/1.7.2 (Android)")
+            .setUserAgent("TorboxManager/1.7.3 (Android)")
             .setAllowCrossProtocolRedirects(true)
             .setConnectTimeoutMs(20_000)
             .setReadTimeoutMs(30_000)
@@ -314,19 +324,53 @@ fun PlayerScreen(
                                 (value * max).toInt().coerceIn(0, max),
                                 0
                             )
-                            seekHint = "🔊 ${(value * 100).toInt()}%"
+                            levelIsVolume = true
+                            levelValue = value
                         } else {
                             (context as? Activity)?.window?.let { window ->
                                 val attrs = window.attributes
                                 attrs.screenBrightness = value.coerceIn(0.01f, 1f)
                                 window.attributes = attrs
                             }
-                            seekHint = "☀️ ${(value * 100).toInt()}%"
+                            levelIsVolume = false
+                            levelValue = value
                         }
-                        seekHintKey++
                     },
-                    onDragEnd = { dragSide = null },
-                    onDragCancel = { dragSide = null }
+                    onDragEnd = { dragSide = null; levelValue = null },
+                    onDragCancel = { dragSide = null; levelValue = null }
+                )
+            }
+            .pointerInput(locked, durationMs) {
+                if (locked || durationMs <= 0) return@pointerInput
+                detectHorizontalDragGestures(
+                    onDragStart = {
+                        scrubStartMs = player.currentPosition
+                        scrubTotalX = 0f
+                        scrubTargetMs = scrubStartMs
+                        controlsVisible = true
+                        lastInteraction = System.currentTimeMillis()
+                    },
+                    onHorizontalDrag = { change, dragAmount ->
+                        change.consume()
+                        scrubTotalX += dragAmount
+                        // Full-width swipe scrubs 3 minutes.
+                        val deltaMs = (scrubTotalX / size.width.toFloat() * 180_000f).toLong()
+                        val target = (scrubStartMs + deltaMs).coerceIn(0, durationMs)
+                        scrubTargetMs = target
+                        scrubbing = true
+                        scrubValue = target.toFloat() / durationMs
+                        positionMs = target
+                    },
+                    onDragEnd = {
+                        scrubTargetMs?.let { player.seekTo(it) }
+                        scrubTargetMs = null
+                        scrubbing = false
+                        poke()
+                    },
+                    onDragCancel = {
+                        scrubTargetMs = null
+                        scrubbing = false
+                    }
                 )
             }
     ) {
@@ -355,6 +399,62 @@ fun PlayerScreen(
                 modifier = Modifier.align(Alignment.Center)
             )
         }
+
+        // Elegant level bar on the dragged side: thin track, emerald fill,
+        // volume/brightness icon inside. No emoji, no percentage.
+        levelValue?.let { level ->
+            Box(
+                Modifier
+                    .align(
+                        if (levelIsVolume) Alignment.CenterEnd else Alignment.CenterStart
+                    )
+                    .padding(horizontal = 28.dp)
+                    .width(44.dp)
+                    .height(220.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(Color.Black.copy(alpha = 0.45f))
+            ) {
+                Box(
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .fillMaxHeight(level.coerceIn(0f, 1f))
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(TorboxColors.Primary, Color(0xFF087F5B))
+                            )
+                        )
+                )
+                Icon(
+                    if (levelIsVolume) Icons.AutoMirrored.Filled.VolumeUp
+                    else Icons.Filled.BrightnessHigh,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = 12.dp)
+                        .size(22.dp)
+                )
+            }
+        }
+
+        // Horizontal scrub: target time in the center while dragging.
+        scrubTargetMs?.let { target ->
+            Box(
+                Modifier
+                    .align(Alignment.Center)
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(Color.Black.copy(alpha = 0.55f))
+                    .padding(horizontal = 22.dp, vertical = 12.dp)
+            ) {
+                Text(
+                    "${formatTime(target)} / ${formatTime(durationMs)}",
+                    color = Color.White,
+                    style = MaterialTheme.typography.headlineSmall
+                )
+            }
+        }
+
 
         seekHint?.let { hint ->
             Box(
