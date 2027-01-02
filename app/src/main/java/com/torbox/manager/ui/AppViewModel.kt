@@ -93,6 +93,7 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
                         }
                         refreshAll(initial = true)
                         startAutoRefresh()
+                        viewModelScope.launch { syncFavorites() }
                     }
                     is ApiResult.Failure -> {
                         // Keep the saved key on network/server errors; only an
@@ -231,6 +232,7 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
                                         val key = SupabaseVault.decryptGoogleVault(
                                             session.userId, existing
                                         )
+                                        mergeFavoritesFromVault(session, existing)
                                         _state.update { it.copy(connecting = false) }
                                         connect(key)
                                     } catch (_: Exception) {
@@ -243,8 +245,11 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
                                 !currentKey.isNullOrBlank() -> {
                                     when (val up = SupabaseVault.uploadVault(
                                         session,
-                                        SupabaseVault.encryptVaultForGoogle(
-                                            session.userId, currentKey
+                                        SupabaseVault.withFavs(
+                                            SupabaseVault.encryptVaultForGoogle(
+                                                session.userId, currentKey
+                                            ),
+                                            localFavKeys()
                                         )
                                     )) {
                                         is SupabaseVault.Result.Err -> serverError(up.message)
@@ -293,6 +298,7 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
                     serverError("كلمة المرور غير صحيحة."); return
                 }
                 store.saveServerSession(session.email, session.refreshToken)
+                mergeFavoritesFromVault(session, existing)
                 _state.update { it.copy(connecting = false) }
                 connect(key)
             }
@@ -302,9 +308,16 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
     private suspend fun uploadVaultAndConnect(
         session: SupabaseVault.Session, password: String, apiKey: String
     ) {
-        when (val up = SupabaseVault.uploadVault(
-            session, SupabaseVault.encryptVault(password, apiKey)
-        )) {
+        val existing = when (val v = SupabaseVault.fetchVault(session)) {
+            is SupabaseVault.Result.Err -> { serverError(v.message); return }
+            is SupabaseVault.Result.Ok -> v.value
+        }
+        val mergedFavs = SupabaseVault.favsFromVault(existing) + localFavKeys()
+        applyFavKeys(mergedFavs)
+        val vault = SupabaseVault.withFavs(
+            SupabaseVault.encryptVault(password, apiKey), mergedFavs
+        )
+        when (val up = SupabaseVault.uploadVault(session, vault, exactFavs = true)) {
             is SupabaseVault.Result.Err -> serverError(up.message)
             is SupabaseVault.Result.Ok -> {
                 store.saveServerSession(session.email, session.refreshToken)
@@ -450,11 +463,72 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
         return downloadLink(item, fileId)
     }
 
+    // ---- favorites account sync (vault `favs`, union-merge, never shrink
+    // except an explicit user un-save) ----
+
+    private fun favKey(type: String, itemId: Long) = "$type:$itemId"
+
+    private suspend fun localFavKeys(): Set<String> =
+        dao.favoritesOnce().map { favKey(it.type, it.itemId) }.toSet()
+
+    private suspend fun applyFavKeys(keys: Set<String>) {
+        val local = localFavKeys()
+        keys.filter { it !in local }.forEach { key ->
+            val type = key.substringBeforeLast(":")
+            val id = key.substringAfterLast(":").toLongOrNull()
+            if (type.isNotBlank() && id != null) dao.addFavorite(FavoriteEntity(type, id))
+        }
+    }
+
+    /** Union server+local favorites; write back only if local added some. */
+    private suspend fun mergeFavoritesFromVault(
+        session: SupabaseVault.Session,
+        vault: com.google.gson.JsonObject
+    ) {
+        val server = SupabaseVault.favsFromVault(vault)
+        val merged = server + localFavKeys()
+        applyFavKeys(merged)
+        if (merged != server) {
+            SupabaseVault.uploadVault(
+                session, SupabaseVault.withFavs(vault, merged), exactFavs = true
+            )
+        }
+    }
+
+    /**
+     * Sync favorites with the linked server account. No linked account =
+     * local only (synced on link). Failed server read = no write.
+     * [removedKey] is the one item the user explicitly un-saved.
+     */
+    private suspend fun syncFavorites(removedKey: String? = null) {
+        val refreshToken = store.serverRefreshToken() ?: return
+        val session = when (val r = SupabaseVault.refresh(refreshToken)) {
+            is SupabaseVault.Result.Err -> return
+            is SupabaseVault.Result.Ok -> r.value
+        }
+        store.saveServerSession(session.email, session.refreshToken)
+        val vault = when (val v = SupabaseVault.fetchVault(session)) {
+            is SupabaseVault.Result.Err -> return // failed read: never write
+            is SupabaseVault.Result.Ok -> v.value ?: return
+        }
+        val merged = (SupabaseVault.favsFromVault(vault) + localFavKeys()) -
+            setOfNotNull(removedKey)
+        applyFavKeys(merged)
+        if (merged != SupabaseVault.favsFromVault(vault)) {
+            SupabaseVault.uploadVault(
+                session, SupabaseVault.withFavs(vault, merged), exactFavs = true
+            )
+        }
+    }
+
     fun toggleFavorite(item: DownloadItem) {
         viewModelScope.launch {
             val exists = favorites.value.any { it.type == item.type.apiName && it.itemId == item.id }
             if (exists) dao.removeFavorite(item.type.apiName, item.id)
             else dao.addFavorite(FavoriteEntity(item.type.apiName, item.id))
+            syncFavorites(
+                removedKey = if (exists) favKey(item.type.apiName, item.id) else null
+            )
         }
     }
 

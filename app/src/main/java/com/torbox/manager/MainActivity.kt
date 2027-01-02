@@ -389,14 +389,20 @@ private fun MainTabs(
             composable(Tab.SETTINGS.route) { SettingsScreen(state, viewModel) }
         }
 
-        // Full-width, dark bottom bar follows the reference; Settings replaces Addons.
+        // Floating, curved, semi-transparent pill nav; content scrolls behind it.
         Row(
             Modifier
                 .align(Alignment.BottomCenter)
+                .padding(horizontal = 16.dp, vertical = 14.dp)
                 .fillMaxWidth()
-                .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.98f))
-                .border(0.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.6f))
-                .padding(horizontal = 6.dp, vertical = 8.dp),
+                .clip(RoundedCornerShape(32.dp))
+                .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.80f))
+                .border(
+                    1.dp,
+                    MaterialTheme.colorScheme.outline.copy(alpha = 0.55f),
+                    RoundedCornerShape(32.dp)
+                )
+                .padding(horizontal = 8.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {

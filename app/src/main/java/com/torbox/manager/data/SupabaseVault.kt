@@ -104,22 +104,49 @@ object SupabaseVault {
      * (read first, write back unchanged) so linking from the app can
      * never wipe the websites' addon list.
      */
-    suspend fun uploadVault(session: Session, vault: JsonObject): Result<Unit> {
+    /** Favorite keys ("type:itemId") stored in the vault JSON `favs` array. */
+    fun favsFromVault(vault: JsonObject?): Set<String> {
+        val arr = vault?.getAsJsonArray("favs") ?: return emptySet()
+        return arr.mapNotNull { runCatching { it.asString }.getOrNull() }.toSet()
+    }
+
+    fun withFavs(vault: JsonObject, favs: Collection<String>): JsonObject {
+        val copy = JsonParser.parseString(vault.toString()).asJsonObject
+        val arr = com.google.gson.JsonArray()
+        favs.sorted().forEach { arr.add(it) }
+        copy.add("favs", arr)
+        return copy
+    }
+
+    /**
+     * [exactFavs] true only for an explicit favorites sync (which may
+     * remove one user-un-saved item); otherwise existing server favorites
+     * are union-merged so a key re-upload can never shrink them.
+     */
+    suspend fun uploadVault(
+        session: Session, vault: JsonObject, exactFavs: Boolean = false
+    ): Result<Unit> {
         var keepAddons: com.google.gson.JsonElement? = null
+        var existingVault: JsonObject? = null
         val existingPath =
-            "/rest/v1/torbox_vaults?select=addons&user_id=eq.${session.userId}"
+            "/rest/v1/torbox_vaults?select=addons,vault&user_id=eq.${session.userId}"
         when (val r = requestArray(existingPath, session.accessToken)) {
             is Result.Ok -> {
                 if (r.value.size() > 0) {
                     val addons = r.value[0].asJsonObject.get("addons")
                     if (addons != null && !addons.isJsonNull) keepAddons = addons
+                    existingVault = r.value[0].asJsonObject.getAsJsonObject("vault")
                 }
             }
             is Result.Err -> return r
         }
+        val finalVault = if (exactFavs) vault else {
+            val merged = favsFromVault(existingVault) + favsFromVault(vault)
+            if (merged.isEmpty()) vault else withFavs(vault, merged)
+        }
         val body = JsonObject().apply {
             addProperty("user_id", session.userId)
-            add("vault", vault)
+            add("vault", finalVault)
             if (keepAddons != null) add("addons", keepAddons)
         }
         return when (val r = request(

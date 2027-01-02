@@ -40,6 +40,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
@@ -243,10 +244,9 @@ fun StatusPill(item: DownloadItem) {
  * — deterministic dark gradient per title, big initial letter, title at
  * the bottom — so unmatched titles still look designed, never empty.
  *
- * Airlock items are unmistakable with or without a poster: navy + gold,
- * 2dp gold border, gold lock medallion at the top-end (below the strip),
- * and a full-width "saved forever" strip across the top. The quality
- * badge stays bottom-start; nothing overlaps anything. No heart, ever.
+ * Airlock items glow: bright emerald border with an outer glow shadow,
+ * a dark-green "saved forever" strip across the top and a glowing lock
+ * medallion below it. Quality badge stays bottom-start; no overlaps.
  */
 @Composable
 fun CoverArt(item: DownloadItem, modifier: Modifier = Modifier) {
@@ -271,15 +271,23 @@ fun CoverArt(item: DownloadItem, modifier: Modifier = Modifier) {
         listOf(Color(0xFF40202E), Color(0xFF28141E), Color(0xFF140A0F))  // maroon rose
     )
     val gradientColors = if (item.airlocked) {
-        listOf(Color(0xFF1B2A52), Color(0xFF101C3D), Color(0xFF080F24))
+        listOf(Color(0xFF0C3B2A), Color(0xFF07271B), Color(0xFF03130D))
     } else {
         palettes[(title.hashCode() and Int.MAX_VALUE) % palettes.size]
     }
-    val gold = Color(0xFFF0C04A)
-    val navy = Color(0xFF0D1B3E)
+    val glow = Color(0xFF00E68C) // bright emerald, Airlock only
+    val strip = Color(0xFF052E1F)
 
     BoxWithConstraints(
         modifier
+            .then(
+                if (item.airlocked) Modifier.shadow(
+                    elevation = 14.dp,
+                    shape = RoundedCornerShape(14.dp),
+                    ambientColor = glow,
+                    spotColor = glow
+                ) else Modifier
+            )
             .clip(RoundedCornerShape(14.dp))
             .background(Brush.linearGradient(gradientColors))
     ) {
@@ -295,7 +303,7 @@ fun CoverArt(item: DownloadItem, modifier: Modifier = Modifier) {
         )
         Text(
             title.firstOrNull { it.isLetter() }?.uppercase() ?: "T",
-            color = if (item.airlocked) gold.copy(alpha = 0.4f)
+            color = if (item.airlocked) glow.copy(alpha = 0.45f)
             else Color.White.copy(alpha = 0.22f),
             fontSize = if (wide) 64.sp else 34.sp,
             fontWeight = FontWeight.Black,
@@ -336,8 +344,8 @@ fun CoverArt(item: DownloadItem, modifier: Modifier = Modifier) {
                 )
             )
             if (item.airlocked) {
-                // Navy wash keeps Airlock distinct even over a real poster.
-                Box(Modifier.fillMaxSize().background(navy.copy(alpha = 0.18f)))
+                // Green wash keeps Airlock distinct even over a real poster.
+                Box(Modifier.fillMaxSize().background(glow.copy(alpha = 0.10f)))
             }
         }
         if (item.airlocked) {
@@ -346,19 +354,19 @@ fun CoverArt(item: DownloadItem, modifier: Modifier = Modifier) {
                     Modifier
                         .align(Alignment.TopCenter)
                         .fillMaxWidth()
-                        .background(navy.copy(alpha = 0.94f))
+                        .background(strip.copy(alpha = 0.94f))
                         .padding(horizontal = 6.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.Center
                 ) {
                     Icon(
                         Icons.Filled.Lock, contentDescription = null,
-                        tint = gold, modifier = Modifier.size(11.dp)
+                        tint = glow, modifier = Modifier.size(11.dp)
                     )
                     Spacer(Modifier.width(4.dp))
                     Text(
                         strings.savedAlways,
-                        color = gold,
+                        color = glow,
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
@@ -375,12 +383,12 @@ fun CoverArt(item: DownloadItem, modifier: Modifier = Modifier) {
                     )
                     .size(if (wide) 28.dp else 20.dp)
                     .clip(CircleShape)
-                    .background(gold),
+                    .background(glow),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     Icons.Filled.Lock, contentDescription = "Airlocked",
-                    tint = navy,
+                    tint = strip,
                     modifier = Modifier.size(if (wide) 16.dp else 12.dp)
                 )
             }
@@ -405,8 +413,8 @@ fun CoverArt(item: DownloadItem, modifier: Modifier = Modifier) {
         // Border last, as an overlay, so the poster image cannot cover it.
         Box(
             Modifier.fillMaxSize().border(
-                if (item.airlocked) 2.dp else 1.dp,
-                if (item.airlocked) gold else Color.White.copy(alpha = 0.08f),
+                if (item.airlocked) 2.5.dp else 1.dp,
+                if (item.airlocked) glow else Color.White.copy(alpha = 0.08f),
                 RoundedCornerShape(14.dp)
             )
         )
@@ -470,7 +478,7 @@ fun ItemCard(
                         if (item.airlocked) {
                             Icon(
                                 Icons.Filled.Lock, contentDescription = "Airlocked",
-                                tint = TorboxColors.Warning, modifier = Modifier.size(15.dp)
+                                tint = Color(0xFF00E68C), modifier = Modifier.size(15.dp)
                             )
                         }
                     }

@@ -47,6 +47,9 @@ interface LibraryDao {
     @Query("SELECT * FROM favorites")
     fun favorites(): Flow<List<FavoriteEntity>>
 
+    @Query("SELECT * FROM favorites")
+    suspend fun favoritesOnce(): List<FavoriteEntity>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun addFavorite(favorite: FavoriteEntity)
 
