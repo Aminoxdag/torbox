@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -252,24 +253,26 @@ fun DetailScreen(
                 }
             }
             Spacer(Modifier.height(8.dp))
-            Row {
-                Box(
-                    Modifier
-                        .size(width = 126.dp, height = 178.dp)
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(Color.Black)
-                ) {
-                    CoverArt(item, Modifier.fillMaxSize())
-                    previewUrl?.let { url -> PosterPreview(url) }
-                }
-                Spacer(Modifier.width(18.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        displayTitle(item),
-                        color = MaterialTheme.colorScheme.onSurface,
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Black
-                    )
+            // Name above, wide video-sized preview, info below.
+            Text(
+                displayTitle(item),
+                color = MaterialTheme.colorScheme.onSurface,
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Black
+            )
+            Spacer(Modifier.height(12.dp))
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(16f / 9f)
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(Color.Black)
+            ) {
+                CoverArt(item, Modifier.fillMaxSize())
+                previewUrl?.let { url -> PosterPreview(url) }
+            }
+            Spacer(Modifier.height(12.dp))
+            Column {
                     Spacer(Modifier.height(6.dp))
                     Text(
                         listOfNotNull(
@@ -293,7 +296,6 @@ fun DetailScreen(
                             style = MaterialTheme.typography.bodySmall
                         )
                     }
-                }
             }
             Spacer(Modifier.height(18.dp))
             PrimaryButton(
