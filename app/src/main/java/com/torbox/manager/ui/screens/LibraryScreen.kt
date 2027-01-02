@@ -33,7 +33,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Switch
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -65,7 +70,7 @@ import com.torbox.manager.util.extractYear
 import com.torbox.manager.util.formatBytes
 import com.torbox.manager.util.isTvShow
 
-private enum class LibraryFilter { ALL, MOVIES, TV, FAVORITES, AIRLOCK, COMPLETED, DOWNLOADING }
+private enum class LibraryFilter { ALL, MOVIES, TV, FAVORITES, AIRLOCK }
 
 private enum class LibrarySort { RECENT, NAME, SIZE, OLDEST }
 
@@ -81,7 +86,7 @@ fun LibraryScreen(
     var grid by remember { mutableStateOf(true) }
     var categoryId by remember { mutableStateOf<Long?>(null) }
     var newCategory by remember { mutableStateOf("") }
-    var showAddCategory by remember { mutableStateOf(false) }
+    var showOptions by remember { mutableStateOf(false) }
 
     val strings = LocalStrings.current
     val favorites by viewModel.favorites.collectAsState()
@@ -98,8 +103,6 @@ fun LibraryScreen(
             LibraryFilter.TV -> list.filter { isTvShow(it.name) }
             LibraryFilter.FAVORITES -> list.filter { it.key in favoriteKeys }
             LibraryFilter.AIRLOCK -> list.filter { it.airlocked }
-            LibraryFilter.COMPLETED -> list.filter { it.isCompleted }
-            LibraryFilter.DOWNLOADING -> list.filter { it.isDownloading }
         }
         categoryId?.let { id ->
             val keys = itemCategories.filter { it.categoryId == id }
@@ -143,75 +146,59 @@ fun LibraryScreen(
                 }
             }
             Spacer(Modifier.height(14.dp))
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(LibraryFilter.entries) { entry ->
-                    val count = when (entry) {
-                        LibraryFilter.ALL -> state.items.size
-                        LibraryFilter.MOVIES -> state.items.count { !isTvShow(it.name) }
-                        LibraryFilter.TV -> state.items.count { isTvShow(it.name) }
-                        LibraryFilter.FAVORITES -> state.items.count { it.key in favoriteKeys }
-                        LibraryFilter.AIRLOCK -> state.items.count { it.airlocked }
-                        LibraryFilter.COMPLETED -> state.items.count { it.isCompleted }
-                        LibraryFilter.DOWNLOADING -> state.items.count { it.isDownloading }
-                    }
-                    val label = when (entry) {
-                        LibraryFilter.ALL -> strings.all
-                        LibraryFilter.MOVIES -> strings.movies
-                        LibraryFilter.TV -> strings.tvShows
-                        LibraryFilter.FAVORITES -> strings.favorites
-                        LibraryFilter.AIRLOCK -> strings.airlock
-                        LibraryFilter.COMPLETED -> strings.completed
-                        LibraryFilter.DOWNLOADING -> strings.downloading
-                    }
-                    Chip(label, filter == entry, count) { filter = entry }
-                }
-            }
-            Spacer(Modifier.height(8.dp))
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(LibrarySort.entries) { entry ->
-                    val label = when (entry) {
-                        LibrarySort.RECENT -> strings.recent
-                        LibrarySort.NAME -> strings.nameAZ
-                        LibrarySort.SIZE -> strings.largest
-                        LibrarySort.OLDEST -> strings.oldest
-                    }
-                    Chip(label, sort == entry) { sort = entry }
-                }
-            }
-            Spacer(Modifier.height(8.dp))
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                item {
-                    Chip(strings.allCategories, categoryId == null) { categoryId = null }
-                }
-                items(categories, key = { it.id }) { category ->
-                    Chip(category.name, categoryId == category.id) {
-                        categoryId = if (categoryId == category.id) null else category.id
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    items(LibraryFilter.entries) { entry ->
+                        val count = when (entry) {
+                            LibraryFilter.ALL -> state.items.size
+                            LibraryFilter.MOVIES -> state.items.count { !isTvShow(it.name) }
+                            LibraryFilter.TV -> state.items.count { isTvShow(it.name) }
+                            LibraryFilter.FAVORITES ->
+                                state.items.count { it.key in favoriteKeys }
+                            LibraryFilter.AIRLOCK -> state.items.count { it.airlocked }
+                        }
+                        val label = when (entry) {
+                            LibraryFilter.ALL -> strings.all
+                            LibraryFilter.MOVIES -> strings.movies
+                            LibraryFilter.TV -> strings.tvShows
+                            LibraryFilter.FAVORITES -> strings.favorites
+                            LibraryFilter.AIRLOCK -> strings.airlock
+                        }
+                        Chip(label, filter == entry, count) { filter = entry }
                     }
                 }
-                item {
-                    Chip("+ ${strings.category}", false) { showAddCategory = !showAddCategory }
-                }
-            }
-            if (showAddCategory) {
-                Spacer(Modifier.height(10.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedTextField(
-                        value = newCategory,
-                        onValueChange = { newCategory = it },
-                        label = { Text(strings.newCategory) },
-                        singleLine = true,
-                        modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(16.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = TorboxColors.Primary
+                Spacer(Modifier.width(8.dp))
+                Box(
+                    Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(
+                            if (categoryId != null || sort != LibrarySort.RECENT)
+                                TorboxColors.Primary
+                            else MaterialTheme.colorScheme.surfaceVariant
                         )
-                    )
-                    IconButton(onClick = {
-                        viewModel.addCategory(newCategory)
-                        newCategory = ""
-                        showAddCategory = false
-                    }) {
-                        Icon(Icons.Filled.Add, contentDescription = "Add category", tint = TorboxColors.Primary)
+                        .clickable { showOptions = true }
+                        .padding(horizontal = 14.dp, vertical = 10.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            Icons.Filled.Tune,
+                            contentDescription = "Sort and categories",
+                            tint = if (categoryId != null || sort != LibrarySort.RECENT)
+                                Color(0xFF042012)
+                            else MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            if (strings.library == "المكتبة") "ترتيب" else "Sort",
+                            color = if (categoryId != null || sort != LibrarySort.RECENT)
+                                Color(0xFF042012)
+                            else MaterialTheme.colorScheme.onSurface,
+                            style = MaterialTheme.typography.labelLarge
+                        )
                     }
                 }
             }
@@ -281,6 +268,84 @@ fun LibraryScreen(
             }
         }
     }
+    if (showOptions) {
+        ModalBottomSheet(
+            onDismissRequest = { showOptions = false },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+        ) {
+            Column(Modifier.padding(horizontal = 24.dp, vertical = 8.dp)) {
+                Text(
+                    if (strings.library == "المكتبة") "الترتيب والتصنيفات"
+                    else "Sort & categories",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(Modifier.height(18.dp))
+                Text(
+                    if (strings.library == "المكتبة") "ترتيب حسب" else "Sort by",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.labelLarge
+                )
+                Spacer(Modifier.height(10.dp))
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(LibrarySort.entries) { entry ->
+                        val label = when (entry) {
+                            LibrarySort.RECENT -> strings.recent
+                            LibrarySort.NAME -> strings.nameAZ
+                            LibrarySort.SIZE -> strings.largest
+                            LibrarySort.OLDEST -> strings.oldest
+                        }
+                        Chip(label, sort == entry) { sort = entry }
+                    }
+                }
+                Spacer(Modifier.height(22.dp))
+                Text(
+                    strings.localCategories,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.labelLarge
+                )
+                Spacer(Modifier.height(10.dp))
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    item {
+                        Chip(strings.allCategories, categoryId == null) { categoryId = null }
+                    }
+                    items(categories, key = { it.id }) { category ->
+                        Chip(category.name, categoryId == category.id) {
+                            categoryId =
+                                if (categoryId == category.id) null else category.id
+                        }
+                    }
+                }
+                Spacer(Modifier.height(16.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedTextField(
+                        value = newCategory,
+                        onValueChange = { newCategory = it },
+                        label = { Text(strings.newCategory) },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = TorboxColors.Primary
+                        )
+                    )
+                    IconButton(onClick = {
+                        viewModel.addCategory(newCategory)
+                        newCategory = ""
+                    }) {
+                        Icon(
+                            Icons.Filled.Add,
+                            contentDescription = "Add category",
+                            tint = TorboxColors.Primary
+                        )
+                    }
+                }
+                Spacer(Modifier.height(28.dp))
+            }
+        }
+    }
+
 }
 
 @Composable

@@ -83,9 +83,16 @@ fun PremiumCard(
 ) {
     val scheme = MaterialTheme.colorScheme
     var boxModifier = modifier
-        .clip(RoundedCornerShape(22.dp))
-        .background(scheme.surfaceVariant)
-        .border(1.dp, scheme.outline.copy(alpha = 0.55f), RoundedCornerShape(22.dp))
+        .clip(RoundedCornerShape(24.dp))
+        .background(
+            androidx.compose.ui.graphics.Brush.verticalGradient(
+                listOf(
+                    scheme.surfaceVariant.copy(alpha = 0.95f),
+                    scheme.surfaceVariant.copy(alpha = 0.65f)
+                )
+            )
+        )
+        .border(1.dp, scheme.outline.copy(alpha = 0.35f), RoundedCornerShape(24.dp))
     if (onClick != null) boxModifier = boxModifier.clickable { onClick() }
     Box(boxModifier) { content() }
 }
@@ -152,7 +159,21 @@ fun SectionHeader(title: String, actionText: String? = null, onAction: (() -> Un
         Modifier.fillMaxWidth().padding(top = 22.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(title, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+        Box(
+            Modifier
+                .width(4.dp)
+                .height(22.dp)
+                .clip(RoundedCornerShape(50))
+                .background(TorboxColors.Primary)
+        )
+        Spacer(Modifier.width(10.dp))
+        Text(
+            title,
+            color = MaterialTheme.colorScheme.onSurface,
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+            modifier = Modifier.weight(1f)
+        )
         if (actionText != null && onAction != null) {
             Text(
                 actionText,

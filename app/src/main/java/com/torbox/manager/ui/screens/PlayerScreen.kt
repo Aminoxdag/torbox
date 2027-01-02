@@ -42,13 +42,29 @@ import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.RepeatOne
 import androidx.compose.material.icons.filled.ScreenRotation
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Switch
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.clickable
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.clickableDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -89,6 +105,7 @@ import kotlinx.coroutines.delay
  * player: title bar disappears, double-tap seeks ±10s, PiP, aspect-ratio
  * modes, portrait/landscape toggle, lock, and a ⋮ menu (speed, repeat).
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PlayerScreen(
     streamUrl: String,
@@ -129,7 +146,7 @@ fun PlayerScreen(
             )
             .setEnableDecoderFallback(true)
         val httpFactory = androidx.media3.datasource.DefaultHttpDataSource.Factory()
-            .setUserAgent("TorboxManager/1.5.0 (Android)")
+            .setUserAgent("TorboxManager/1.6.0 (Android)")
             .setAllowCrossProtocolRedirects(true)
             .setConnectTimeoutMs(20_000)
             .setReadTimeoutMs(30_000)
@@ -351,99 +368,12 @@ fun PlayerScreen(
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f)
                         )
-                        Box {
-                            IconButton(onClick = { menuOpen = true; poke() }) {
-                                Icon(
-                                    Icons.Filled.MoreVert,
-                                    contentDescription = "More",
-                                    tint = Color.White
-                                )
-                            }
-                            DropdownMenu(
-                                expanded = menuOpen,
-                                onDismissRequest = { menuOpen = false }
-                            ) {
-                                Text(
-                                    if (arabic) "السرعة" else "Speed",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
-                                )
-                                listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f).forEach { s ->
-                                    DropdownMenuItem(
-                                        text = {
-                                            Text(
-                                                (if (speed == s) "✓ " else "") +
-                                                    if (s == 1f) "1x" else "${s}x"
-                                            )
-                                        },
-                                        onClick = {
-                                            speed = s
-                                            player.setPlaybackSpeed(s)
-                                            menuOpen = false
-                                            poke()
-                                        }
-                                    )
-                                }
-                                DropdownMenuItem(
-                                    text = {
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Icon(
-                                                if (repeatOne) Icons.Filled.RepeatOne
-                                                else Icons.Filled.Repeat,
-                                                contentDescription = null,
-                                                modifier = Modifier.size(20.dp)
-                                            )
-                                            Spacer(Modifier.width(10.dp))
-                                            Text(
-                                                (if (repeatOne) "✓ " else "") +
-                                                    if (arabic) "إعادة الفيديو" else "Repeat video"
-                                            )
-                                        }
-                                    },
-                                    onClick = {
-                                        repeatOne = !repeatOne
-                                        player.repeatMode =
-                                            if (repeatOne) Player.REPEAT_MODE_ONE
-                                            else Player.REPEAT_MODE_OFF
-                                        menuOpen = false
-                                        poke()
-                                    }
-                                )
-                                DropdownMenuItem(
-                                    text = {
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Icon(
-                                                Icons.AutoMirrored.Filled.OpenInNew,
-                                                contentDescription = null,
-                                                modifier = Modifier.size(20.dp)
-                                            )
-                                            Spacer(Modifier.width(10.dp))
-                                            Text(
-                                                if (arabic) "فتح بمشغّل خارجي"
-                                                else "Open in external player"
-                                            )
-                                        }
-                                    },
-                                    onClick = {
-                                        menuOpen = false
-                                        runCatching {
-                                            val intent = Intent(Intent.ACTION_VIEW).apply {
-                                                setDataAndType(Uri.parse(streamUrl), "video/*")
-                                                addFlags(
-                                                    Intent.FLAG_GRANT_READ_URI_PERMISSION
-                                                )
-                                            }
-                                            context.startActivity(
-                                                Intent.createChooser(
-                                                    intent,
-                                                    if (arabic) "مشغّل خارجي"
-                                                    else "External player"
-                                                )
-                                            )
-                                        }
-                                    }
-                                )
-                            }
+                        IconButton(onClick = { menuOpen = true; poke() }) {
+                            Icon(
+                                Icons.Filled.MoreVert,
+                                contentDescription = "More",
+                                tint = Color.White
+                            )
                         }
                     }
 
@@ -481,6 +411,10 @@ fun PlayerScreen(
                             durationMs > 0 -> positionMs.toFloat() / durationMs
                             else -> 0f
                         }
+                        CompositionLocalProvider(
+                            LocalLayoutDirection provides LayoutDirection.Ltr
+                        ) {
+                        Column {
                         Slider(
                             value = progress.coerceIn(0f, 1f),
                             onValueChange = {
@@ -567,6 +501,8 @@ fun PlayerScreen(
                                 }
                             }
                         }
+                        }
+                        }
                     }
                 }
 
@@ -586,6 +522,128 @@ fun PlayerScreen(
                         contentDescription = "Lock controls",
                         tint = Color.White
                     )
+                }
+            }
+        }
+
+        if (menuOpen) {
+            ModalBottomSheet(
+                onDismissRequest = { menuOpen = false },
+                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+                containerColor = Color(0xFF0C1A12),
+                shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+            ) {
+                Column(Modifier.padding(horizontal = 24.dp, vertical = 8.dp)) {
+                    Text(
+                        if (arabic) "إعدادات المشغّل" else "Player settings",
+                        color = Color.White,
+                        style = MaterialTheme.typography.titleLarge
+                    )
+                    Spacer(Modifier.height(20.dp))
+                    Text(
+                        if (arabic) "سرعة التشغيل" else "Playback speed",
+                        color = Color.White.copy(alpha = 0.7f),
+                        style = MaterialTheme.typography.labelLarge
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f).forEach { sp ->
+                            val selected = speed == sp
+                            Box(
+                                Modifier
+                                    .background(
+                                        if (selected) TorboxColors.Primary
+                                        else Color.White.copy(alpha = 0.08f),
+                                        RoundedCornerShape(50)
+                                    )
+                                    .clickable {
+                                        speed = sp
+                                        player.setPlaybackSpeed(sp)
+                                        poke()
+                                    }
+                                    .padding(horizontal = 14.dp, vertical = 9.dp)
+                            ) {
+                                Text(
+                                    if (sp == 1f) "1x" else "${sp}x",
+                                    color = if (selected) Color(0xFF042012) else Color.White,
+                                    style = MaterialTheme.typography.labelLarge
+                                )
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(22.dp))
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            if (repeatOne) Icons.Filled.RepeatOne else Icons.Filled.Repeat,
+                            contentDescription = null,
+                            tint = TorboxColors.Primary
+                        )
+                        Spacer(Modifier.width(14.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                if (arabic) "إعادة الفيديو" else "Repeat video",
+                                color = Color.White,
+                                style = MaterialTheme.typography.bodyLarge
+                            )
+                            Text(
+                                if (arabic) "يبدأ من جديد عند الانتهاء"
+                                else "Restart when it ends",
+                                color = Color.White.copy(alpha = 0.6f),
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
+                        Switch(
+                            checked = repeatOne,
+                            onCheckedChange = {
+                                repeatOne = it
+                                player.repeatMode =
+                                    if (it) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
+                                poke()
+                            }
+                        )
+                    }
+                    Spacer(Modifier.height(18.dp))
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .background(
+                                Color.White.copy(alpha = 0.06f),
+                                RoundedCornerShape(18.dp)
+                            )
+                            .clickable {
+                                menuOpen = false
+                                runCatching {
+                                    val intent = Intent(Intent.ACTION_VIEW).apply {
+                                        setDataAndType(Uri.parse(streamUrl), "video/*")
+                                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                    }
+                                    context.startActivity(
+                                        Intent.createChooser(
+                                            intent,
+                                            if (arabic) "مشغّل خارجي" else "External player"
+                                        )
+                                    )
+                                }
+                            }
+                            .padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            Icons.AutoMirrored.Filled.OpenInNew,
+                            contentDescription = null,
+                            tint = TorboxColors.Primary
+                        )
+                        Spacer(Modifier.width(14.dp))
+                        Text(
+                            if (arabic) "فتح بمشغّل خارجي" else "Open in external player",
+                            color = Color.White,
+                            style = MaterialTheme.typography.bodyLarge
+                        )
+                    }
+                    Spacer(Modifier.height(28.dp))
                 }
             }
         }
