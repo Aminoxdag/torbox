@@ -14,6 +14,12 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntOffset
+import kotlin.math.roundToInt
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.material.icons.filled.VolumeUp
@@ -61,6 +67,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.TextButton
@@ -158,6 +165,8 @@ fun PlayerScreen(
     var scrubTotalX by remember { mutableFloatStateOf(0f) }
     var scrubTargetMs by remember { mutableStateOf<Long?>(null) }
     var clipSheetOpen by remember { mutableStateOf(false) }
+    var clipPanelOffsetX by remember { mutableFloatStateOf(0f) }
+    var clipPanelOffsetY by remember { mutableFloatStateOf(0f) }
     var clipStartText by remember { mutableStateOf("") }
     var clipEndText by remember { mutableStateOf("") }
     var clipError by remember { mutableStateOf<String?>(null) }
@@ -879,126 +888,198 @@ fun PlayerScreen(
         if (clipSheetOpen) {
             val parsedStart = parseClipTime(clipStartText)
             val parsedEnd = parseClipTime(clipEndText)
-            ModalBottomSheet(
-                onDismissRequest = { clipSheetOpen = false },
-                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-                containerColor = Color(0xFF0C1A12),
-                shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
-            ) {
-                Column(Modifier.padding(horizontal = 24.dp, vertical = 8.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+            // Small draggable frosted panel on the physical left, above the
+            // seek bar — not a bottom sheet. Drag by its header.
+            BoxWithConstraints(Modifier.fillMaxSize()) {
+                val density = LocalDensity.current
+                val panelWidthDp = 292.dp
+                val maxOffsetX = with(density) {
+                    (maxWidth - panelWidthDp - 24.dp).toPx().coerceAtLeast(0f)
+                }
+                val minOffsetY = with(density) {
+                    -(maxHeight - 340.dp).toPx().coerceAtLeast(0f)
+                }
+                val maxOffsetY = with(density) { 72.dp.toPx() }
+                Column(
+                    Modifier
+                        .align(AbsoluteAlignment.BottomLeft)
+                        .padding(start = 12.dp, bottom = 96.dp)
+                        .offset {
+                            IntOffset(
+                                clipPanelOffsetX.roundToInt(),
+                                clipPanelOffsetY.roundToInt()
+                            )
+                        }
+                        .width(panelWidthDp)
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(Color(0xFF0B120E).copy(alpha = 0.82f))
+                        .border(
+                            1.dp,
+                            Color.White.copy(alpha = 0.16f),
+                            RoundedCornerShape(20.dp)
+                        )
+                        .pointerInput(Unit) {
+                            detectTapGestures(onTap = { it.consume() })
+                        }
+                        .padding(horizontal = 14.dp, vertical = 10.dp)
+                ) {
+                    // Drag header: grab here to move the panel anywhere.
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .pointerInput(maxOffsetX, minOffsetY, maxOffsetY) {
+                                detectDragGestures { change, dragAmount ->
+                                    change.consume()
+                                    clipPanelOffsetX = (clipPanelOffsetX + dragAmount.x)
+                                        .coerceIn(0f, maxOffsetX)
+                                    clipPanelOffsetY = (clipPanelOffsetY + dragAmount.y)
+                                        .coerceIn(minOffsetY, maxOffsetY)
+                                }
+                            }
+                            .padding(vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         Icon(
                             Icons.Filled.ContentCut,
                             contentDescription = null,
-                            tint = TorboxColors.Primary
+                            tint = TorboxColors.Primary,
+                            modifier = Modifier.size(18.dp)
                         )
-                        Spacer(Modifier.width(10.dp))
+                        Spacer(Modifier.width(7.dp))
                         Text(
                             if (arabic) "إنشاء مقطع" else "Create clip",
                             color = Color.White,
-                            style = MaterialTheme.typography.titleLarge,
+                            style = MaterialTheme.typography.titleMedium,
                             modifier = Modifier.weight(1f)
                         )
-                        IconButton(onClick = { clipSheetOpen = false }) {
+                        Box(
+                            Modifier
+                                .width(34.dp)
+                                .height(4.dp)
+                                .clip(RoundedCornerShape(50))
+                                .background(Color.White.copy(alpha = 0.35f))
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        IconButton(
+                            onClick = { clipSheetOpen = false },
+                            modifier = Modifier.size(32.dp)
+                        ) {
                             Icon(
                                 Icons.Filled.Close,
                                 contentDescription = if (arabic) "إغلاق" else "Close",
-                                tint = Color.White
+                                tint = Color.White,
+                                modifier = Modifier.size(18.dp)
                             )
                         }
                     }
-                    Spacer(Modifier.height(16.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        OutlinedTextField(
-                            value = clipStartText,
-                            onValueChange = { clipStartText = it; clipError = null },
-                            label = { Text(if (arabic) "البداية" else "Start") },
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
-                            colors = clipFieldColors(),
-                            modifier = Modifier.weight(1f)
-                        )
-                        OutlinedTextField(
-                            value = clipEndText,
-                            onValueChange = { clipEndText = it; clipError = null },
-                            label = { Text(if (arabic) "النهاية" else "End") },
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
-                            colors = clipFieldColors(),
-                            modifier = Modifier.weight(1f)
-                        )
+                    Spacer(Modifier.height(8.dp))
+                    CompositionLocalProvider(
+                        LocalLayoutDirection provides LayoutDirection.Ltr
+                    ) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedTextField(
+                                value = clipStartText,
+                                onValueChange = { clipStartText = it; clipError = null },
+                                label = { Text(if (arabic) "البداية" else "Start") },
+                                singleLine = true,
+                                textStyle = MaterialTheme.typography.bodyMedium,
+                                keyboardOptions = KeyboardOptions(
+                                    keyboardType = KeyboardType.Text
+                                ),
+                                colors = clipFieldColors(),
+                                modifier = Modifier.weight(1f).heightIn(min = 52.dp)
+                            )
+                            OutlinedTextField(
+                                value = clipEndText,
+                                onValueChange = { clipEndText = it; clipError = null },
+                                label = { Text(if (arabic) "النهاية" else "End") },
+                                singleLine = true,
+                                textStyle = MaterialTheme.typography.bodyMedium,
+                                keyboardOptions = KeyboardOptions(
+                                    keyboardType = KeyboardType.Text
+                                ),
+                                colors = clipFieldColors(),
+                                modifier = Modifier.weight(1f).heightIn(min = 52.dp)
+                            )
+                        }
                     }
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        "mm:ss.mmm",
-                        color = Color.White.copy(alpha = 0.45f),
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    Text(
-                        (if (arabic) "المدة: " else "Duration: ") +
-                            if (parsedStart != null && parsedEnd != null && parsedEnd > parsedStart)
-                                formatClipTime(parsedEnd - parsedStart) else "—",
-                        color = Color.White,
-                        style = MaterialTheme.typography.bodyLarge
-                    )
+                    Spacer(Modifier.height(8.dp))
+                    // Each button sets its boundary to the current position.
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(
+                            onClick = {
+                                clipStartText = formatClipTime(
+                                    player.currentPosition.coerceAtLeast(0)
+                                )
+                                clipError = null
+                            },
+                            shape = RoundedCornerShape(50),
+                            modifier = Modifier.weight(1f).heightIn(min = 40.dp)
+                        ) {
+                            Text(
+                                if (arabic) "البداية" else "Start",
+                                color = Color.White,
+                                maxLines = 1
+                            )
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                clipEndText = formatClipTime(
+                                    player.currentPosition.coerceAtLeast(0)
+                                )
+                                clipError = null
+                            },
+                            shape = RoundedCornerShape(50),
+                            modifier = Modifier.weight(1f).heightIn(min = 40.dp)
+                        ) {
+                            Text(
+                                if (arabic) "النهاية" else "End",
+                                color = Color.White,
+                                maxLines = 1
+                            )
+                        }
+                    }
                     Spacer(Modifier.height(8.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            (if (arabic) "المدة: " else "Duration: ") +
+                                if (parsedStart != null && parsedEnd != null &&
+                                    parsedEnd > parsedStart
+                                ) formatClipTime(parsedEnd - parsedStart) else "—",
+                            color = Color.White,
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.weight(1f)
+                        )
                         Icon(
                             Icons.Filled.AspectRatio,
                             contentDescription = null,
                             tint = TorboxColors.Primary,
-                            modifier = Modifier.size(20.dp)
+                            modifier = Modifier.size(16.dp)
                         )
-                        Spacer(Modifier.width(8.dp))
+                        Spacer(Modifier.width(5.dp))
                         Text(
-                            if (arabic) "الاقتصاص: الإطار الكامل" else "Crop: Full frame",
-                            color = Color.White.copy(alpha = 0.8f),
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-                    }
-                    Spacer(Modifier.height(14.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        GhostButton(
-                            if (arabic) "الذهاب للبداية" else "Go to start",
-                            onClick = {
-                                parsedStart?.let {
-                                    player.pause()
-                                    player.seekTo(it)
-                                    positionMs = it
-                                }
-                            },
-                            modifier = Modifier.weight(1f)
-                        )
-                        GhostButton(
-                            if (arabic) "الذهاب للنهاية" else "Go to end",
-                            onClick = {
-                                parsedEnd?.let {
-                                    player.pause()
-                                    player.seekTo(it)
-                                    positionMs = it
-                                }
-                            },
-                            modifier = Modifier.weight(1f)
+                            if (arabic) "الإطار الكامل" else "Full frame",
+                            color = Color.White.copy(alpha = 0.75f),
+                            style = MaterialTheme.typography.bodySmall
                         )
                     }
                     clipError?.let { message ->
-                        Spacer(Modifier.height(12.dp))
+                        Spacer(Modifier.height(6.dp))
                         Text(
                             message,
                             color = TorboxColors.Danger,
-                            style = MaterialTheme.typography.bodyMedium
+                            style = MaterialTheme.typography.bodySmall
                         )
                     }
-                    Spacer(Modifier.height(20.dp))
+                    Spacer(Modifier.height(10.dp))
                     Row(
                         Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         TextButton(
                             onClick = { clipSheetOpen = false },
-                            modifier = Modifier.weight(1f).heightIn(min = 50.dp)
+                            modifier = Modifier.weight(1f).heightIn(min = 42.dp)
                         ) {
                             Text(
                                 if (arabic) "إلغاء" else "Cancel",
@@ -1071,12 +1152,11 @@ fun PlayerScreen(
                                 contentColor = Color(0xFF042012)
                             ),
                             shape = RoundedCornerShape(50),
-                            modifier = Modifier.weight(1f).heightIn(min = 50.dp)
+                            modifier = Modifier.weight(1f).heightIn(min = 42.dp)
                         ) {
                             Text(if (arabic) "حفظ المقطع" else "Save clip")
                         }
                     }
-                    Spacer(Modifier.height(28.dp))
                 }
             }
         }
