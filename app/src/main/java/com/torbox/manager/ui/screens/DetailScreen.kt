@@ -5,7 +5,21 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.ui.AspectRatioFrameLayout
+import androidx.media3.ui.PlayerView
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.delay
+import kotlin.random.Random
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -103,6 +117,15 @@ fun DetailScreen(
     var busy by remember { mutableStateOf(false) }
     val playerMode by viewModel.playerMode.collectAsState()
     var askFile by remember { mutableStateOf<DownloadFile?>(null) }
+    // Muted random-clip preview inside the poster. The link is requested
+    // only after opening this film, nothing is cached or saved, and the
+    // player is released when leaving the screen.
+    var previewUrl by remember(item.id) { mutableStateOf<String?>(null) }
+    LaunchedEffect(item.id) {
+        if (item.isCompleted && item.mainVideoFile != null) {
+            previewUrl = viewModel.downloadLink(item, item.mainVideoFile?.id)
+        }
+    }
     var showAskPlayer by remember { mutableStateOf(false) }
 
     fun copy(text: String, label: String) {
@@ -223,7 +246,15 @@ fun DetailScreen(
             }
             Spacer(Modifier.height(8.dp))
             Row {
-                CoverArt(item, Modifier.size(width = 126.dp, height = 178.dp))
+                Box(
+                    Modifier
+                        .size(width = 126.dp, height = 178.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(Color.Black)
+                ) {
+                    CoverArt(item, Modifier.fillMaxSize())
+                    previewUrl?.let { url -> PosterPreview(url) }
+                }
                 Spacer(Modifier.width(18.dp))
                 Column(Modifier.weight(1f)) {
                     Text(
@@ -560,6 +591,64 @@ private fun DetailRow(label: String, value: String) {
             ),
             fontWeight = FontWeight.SemiBold,
             modifier = Modifier.weight(1.4f)
+        )
+    }
+}
+
+
+@Composable
+private fun PosterPreview(url: String) {
+    val context = LocalContext.current
+    var ready by remember(url) { mutableStateOf(false) }
+    val player = remember(url) {
+        ExoPlayer.Builder(context).build().apply {
+            volume = 0f
+            repeatMode = Player.REPEAT_MODE_OFF
+            setMediaItem(MediaItem.fromUri(url))
+            prepare()
+            playWhenReady = true
+            val exo = this
+            addListener(object : Player.Listener {
+                override fun onPlaybackStateChanged(state: Int) {
+                    if (state == Player.STATE_READY && !ready) {
+                        ready = true
+                        val duration = exo.duration
+                        if (duration > 20_000) {
+                            exo.seekTo(Random.nextLong(duration / 20, duration * 9 / 10))
+                        }
+                    }
+                }
+            })
+        }
+    }
+    // A fresh random 10-second clip every 10 seconds.
+    LaunchedEffect(player) {
+        while (true) {
+            delay(10_000)
+            val duration = player.duration
+            if (duration > 20_000) {
+                player.seekTo(Random.nextLong(duration / 20, duration * 9 / 10))
+            } else if (duration > 0) {
+                player.seekTo(0)
+            }
+        }
+    }
+    DisposableEffect(player) {
+        onDispose {
+            player.stop()
+            player.release()
+        }
+    }
+    if (ready) {
+        AndroidView(
+            factory = { ctx ->
+                PlayerView(ctx).apply {
+                    useController = false
+                    resizeMode = AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+                    this.player = player
+                }
+            },
+            modifier = Modifier.fillMaxSize()
         )
     }
 }

@@ -156,7 +156,7 @@ fun PlayerScreen(
             )
             .setEnableDecoderFallback(true)
         val httpFactory = androidx.media3.datasource.DefaultHttpDataSource.Factory()
-            .setUserAgent("TorboxManager/1.7.5 (Android)")
+            .setUserAgent("TorboxManager/1.8.0 (Android)")
             .setAllowCrossProtocolRedirects(true)
             .setConnectTimeoutMs(20_000)
             .setReadTimeoutMs(30_000)
