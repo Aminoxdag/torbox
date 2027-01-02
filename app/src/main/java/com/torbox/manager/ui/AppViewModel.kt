@@ -5,6 +5,8 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.torbox.manager.data.ApiResult
 import com.torbox.manager.data.SupabaseVault
+import com.torbox.manager.data.UpdateChecker
+import com.torbox.manager.data.UpdateInfo
 import com.torbox.manager.data.api.DownloadItem
 import com.torbox.manager.data.api.QueuedItem
 import com.torbox.manager.data.api.TorboxNotification
