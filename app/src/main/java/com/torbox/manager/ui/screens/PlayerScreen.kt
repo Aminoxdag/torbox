@@ -22,7 +22,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import android.content.Context
 import android.media.AudioManager
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.AbsoluteAlignment
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.offset
