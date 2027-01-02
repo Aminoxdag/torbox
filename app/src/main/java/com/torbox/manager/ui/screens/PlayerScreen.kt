@@ -135,7 +135,7 @@ fun PlayerScreen(
     var dragSide by remember { mutableStateOf<Boolean?>(null) } // true=right volume, false=left brightness
     var dragStartValue by remember { mutableFloatStateOf(0f) }
     var dragTotal by remember { mutableFloatStateOf(0f) }
-    var levelValue by remember { mutableFloatStateOf<Float?>(null) }
+    var levelValue by remember { mutableStateOf<Float?>(null) }
     var levelIsVolume by remember { mutableStateOf(true) }
     var scrubStartMs by remember { mutableLongStateOf(0L) }
     var scrubTotalX by remember { mutableFloatStateOf(0f) }
