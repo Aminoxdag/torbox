@@ -919,7 +919,11 @@ fun PlayerScreen(
                             RoundedCornerShape(20.dp)
                         )
                         .pointerInput(Unit) {
-                            detectTapGestures(onTap = { it.consume() })
+                            awaitPointerEventScope {
+                                while (true) {
+                                    awaitPointerEvent().changes.forEach { it.consume() }
+                                }
+                            }
                         }
                         .padding(horizontal = 14.dp, vertical = 10.dp)
                 ) {
