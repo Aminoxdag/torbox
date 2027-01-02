@@ -10,11 +10,11 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.torbox.manager"
+        applicationId = "com.torbox.manager.preview"
         minSdk = 26
         targetSdk = 35
-        versionCode = 18
-        versionName = "1.8.3"
+        versionCode = 1
+        versionName = "1.9.0-preview"
         vectorDrawables { useSupportLibrary = true }
     }
 

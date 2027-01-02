@@ -68,7 +68,7 @@ fun GradientBackground(content: @Composable () -> Unit) {
                     listOf(
                         scheme.background,
                         scheme.background,
-                        TorboxColors.Secondary.copy(alpha = 0.10f)
+                        TorboxColors.Secondary.copy(alpha = 0.05f)
                     )
                 )
             )
@@ -83,16 +83,9 @@ fun PremiumCard(
 ) {
     val scheme = MaterialTheme.colorScheme
     var boxModifier = modifier
-        .clip(RoundedCornerShape(24.dp))
-        .background(
-            androidx.compose.ui.graphics.Brush.verticalGradient(
-                listOf(
-                    scheme.surfaceVariant.copy(alpha = 0.95f),
-                    scheme.surfaceVariant.copy(alpha = 0.65f)
-                )
-            )
-        )
-        .border(1.dp, scheme.outline.copy(alpha = 0.35f), RoundedCornerShape(24.dp))
+        .clip(RoundedCornerShape(16.dp))
+        .background(scheme.surface)
+        .border(1.dp, scheme.outline, RoundedCornerShape(16.dp))
     if (onClick != null) boxModifier = boxModifier.clickable { onClick() }
     Box(boxModifier) { content() }
 }
@@ -194,10 +187,10 @@ fun Chip(text: String, selected: Boolean, count: Int? = null, onClick: () -> Uni
     Box(
         Modifier
             .clip(RoundedCornerShape(50))
-            .background(if (selected) TorboxColors.Primary else scheme.surfaceVariant)
+            .background(if (selected) Color(0xFF0C3B2A) else scheme.surfaceVariant)
             .border(
                 1.dp,
-                if (selected) TorboxColors.Primary else scheme.outline.copy(alpha = 0.6f),
+                if (selected) TorboxColors.Primary.copy(alpha = 0.55f) else scheme.outline,
                 RoundedCornerShape(50)
             )
             .clickable { onClick() }
@@ -205,7 +198,7 @@ fun Chip(text: String, selected: Boolean, count: Int? = null, onClick: () -> Uni
     ) {
         Text(
             if (count != null) "$text  $count" else text,
-            color = if (selected) Color(0xFF032117) else scheme.onSurfaceVariant,
+            color = if (selected) Color(0xFFA7D8C2) else scheme.onSurfaceVariant,
             style = MaterialTheme.typography.labelLarge
         )
     }

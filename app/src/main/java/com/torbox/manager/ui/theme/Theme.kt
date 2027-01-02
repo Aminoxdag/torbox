@@ -14,17 +14,17 @@ import androidx.compose.ui.unit.sp
 import com.torbox.manager.data.local.ThemeMode
 
 object TorboxColors {
-    val Primary = Color(0xFF00D68F)
-    val Secondary = Color(0xFF087F5B)
-    val Background = Color(0xFF07110D)
-    val Surface = Color(0xFF101C16)
-    val Card = Color(0xFF14241B)
-    val CardElevated = Color(0xFF1A2E22)
-    val Text = Color(0xFFF5FFF8)
-    val SecondaryText = Color(0xFF91A69A)
-    val Outline = Color(0xFF23402F)
-    val Danger = Color(0xFFFF6B6B)
-    val Warning = Color(0xFFFFC24B)
+    val Primary = Color(0xFF1B9E73)
+    val Secondary = Color(0xFF0C5C44)
+    val Background = Color(0xFF040705)
+    val Surface = Color(0xFF0B120E)
+    val Card = Color(0xFF121B15)
+    val CardElevated = Color(0xFF15201A)
+    val Text = Color(0xFFE6F4EC)
+    val SecondaryText = Color(0xFF8FA89A)
+    val Outline = Color(0xFF22332A)
+    val Danger = Color(0xFFF87171)
+    val Warning = Color(0xFFFBBF24)
     val Info = Color(0xFF4CC9F0)
 }
 

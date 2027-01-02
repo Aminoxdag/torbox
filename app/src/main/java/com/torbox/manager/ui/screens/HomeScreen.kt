@@ -117,7 +117,7 @@ fun HomeScreen(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp))
                         .background(
                             Brush.linearGradient(
-                                listOf(Color(0xFF0B3D2A), TorboxColors.Secondary, Color(0xFF0A2A1D))
+                                listOf(Color(0xFF0B120E), Color(0xFF0E241A), Color(0xFF0B120E))
                             )
                         )
                         .padding(22.dp)

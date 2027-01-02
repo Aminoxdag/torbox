@@ -69,6 +69,7 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
         store.themeMode.stateIn(viewModelScope, SharingStarted.Eagerly, ThemeMode.DARK)
     val playerMode: StateFlow<PlayerMode> =
         store.playerMode.stateIn(viewModelScope, SharingStarted.Eagerly, PlayerMode.ASK)
+
     val language: StateFlow<AppLanguage> = store.language
         .map { code -> if (code == "en") AppLanguage.ENGLISH else AppLanguage.ARABIC }
         .stateIn(viewModelScope, SharingStarted.Eagerly, AppLanguage.ARABIC)
@@ -125,7 +126,7 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
     }
 
     init {
-        checkForUpdate()
+        // Preview build: in-app updater disabled.
         viewModelScope.launch {
             val saved = store.apiKey()
             if (saved.isNullOrBlank()) {
