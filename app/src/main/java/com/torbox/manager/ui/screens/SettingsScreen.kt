@@ -321,12 +321,13 @@ fun SettingsScreen(state: UiState, viewModel: AppViewModel) {
         item {
             PremiumCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(20.dp)) {
-                    Text("TorBox Preview 2.0.0", style = MaterialTheme.typography.titleMedium)
+                    Text("TorBox Preview 2.0.1", style = MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.height(6.dp))
                     Text(
                         "Native Android app (Kotlin + Jetpack Compose) using the official " +
                             "TorBox API at api.torbox.app. TorBox has no pause operation and no " +
-                            "poster/watchlist API, so favorites, categories and cover art are local. " +
+                            "poster/watchlist API; favorites and categories are local, and missing " +
+                            "poster images use a neutral icon rather than generated artwork. " +
                             "Download links from TorBox expire after a few hours.",
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodyMedium

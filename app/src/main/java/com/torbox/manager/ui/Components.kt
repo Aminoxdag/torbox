@@ -46,7 +46,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.torbox.manager.data.api.DownloadItem
 import com.torbox.manager.ui.theme.TorboxColors
 import com.torbox.manager.util.cleanTitle
@@ -234,38 +233,26 @@ fun StatusPill(item: DownloadItem) {
     }
 }
 
-/**
- * Poster-style generated cover (TorBox has no poster API), modeled on the
- * my-torbox library cards: dark tall cover, huge initial letter, amber
- * quality badge; Airlock items get a navy cover, lock medallion and a
- * "saved forever" badge.
- */
+/** Uses neutral media metadata only; no artwork is fabricated when a poster is absent. */
 @Composable
 fun CoverArt(item: DownloadItem, modifier: Modifier = Modifier) {
     val strings = LocalStrings.current
-    val title = displayTitle(item)
     val quality = extractQuality(item.name) ?: extractQuality(item.mainVideoFile?.displayName ?: "")
-    val gradient = if (item.airlocked) {
-        Brush.linearGradient(listOf(Color(0xFF1B2340), Color(0xFF0D1226), Color(0xFF070A18)))
-    } else {
-        Brush.linearGradient(listOf(Color(0xFF232327), Color(0xFF131316), Color(0xFF0A0A0C)))
-    }
     Box(
         modifier
             .clip(RoundedCornerShape(14.dp))
-            .background(gradient)
+            .background(Color(0xFF101411))
             .border(
                 1.dp,
-                if (item.airlocked) Color(0xFF3D4A8A) else Color.White.copy(alpha = 0.07f),
+                MaterialTheme.colorScheme.outline.copy(alpha = 0.75f),
                 RoundedCornerShape(14.dp)
             )
     ) {
-        Text(
-            title.firstOrNull { it.isLetter() }?.uppercase() ?: "T",
-            color = if (item.airlocked) Color(0xFF5B6DB8) else Color.White.copy(alpha = 0.16f),
-            fontSize = 72.sp,
-            fontWeight = FontWeight.Black,
-            modifier = Modifier.align(Alignment.Center)
+        Icon(
+            if (isTvShow(item.name)) Icons.Filled.Tv else Icons.Filled.Movie,
+            contentDescription = null,
+            tint = Color(0xFF829087),
+            modifier = Modifier.size(24.dp).align(Alignment.Center)
         )
         if (item.airlocked) {
             Row(
@@ -273,43 +260,30 @@ fun CoverArt(item: DownloadItem, modifier: Modifier = Modifier) {
                     .align(Alignment.TopStart)
                     .padding(8.dp)
                     .clip(RoundedCornerShape(50))
-                    .background(Color(0xFF2A3560).copy(alpha = 0.92f))
+                    .background(Color(0xFF1A211C))
                     .padding(horizontal = 9.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(
                     Icons.Filled.Lock, contentDescription = null,
-                    tint = Color(0xFFB9C6FF), modifier = Modifier.size(12.dp)
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(12.dp)
                 )
                 Spacer(Modifier.width(4.dp))
                 Text(
                     strings.savedAlways,
-                    color = Color(0xFFD6DEFF),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.labelSmall
-                )
-            }
-            Box(
-                Modifier
-                    .align(Alignment.BottomStart)
-                    .padding(start = 12.dp, bottom = 34.dp)
-                    .size(46.dp)
-                    .clip(CircleShape)
-                    .background(Color(0xFF8FA6FF)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    Icons.Filled.Lock, contentDescription = null,
-                    tint = Color(0xFF101736), modifier = Modifier.size(24.dp)
                 )
             }
         }
         if (quality != null) {
             Box(
                 Modifier
-                    .align(Alignment.BottomStart)
+                    .align(Alignment.BottomEnd)
                     .padding(8.dp)
                     .clip(RoundedCornerShape(9.dp))
-                    .background(Color(0xE6112119))
+                    .background(Color(0xFF1A211C))
                     .padding(horizontal = 8.dp, vertical = 3.dp)
             ) {
                 Text(
@@ -320,12 +294,6 @@ fun CoverArt(item: DownloadItem, modifier: Modifier = Modifier) {
                 )
             }
         }
-        Icon(
-            if (isTvShow(item.name)) Icons.Filled.Tv else Icons.Filled.Movie,
-            contentDescription = null,
-            tint = Color.White.copy(alpha = 0.28f),
-            modifier = Modifier.size(20.dp).align(Alignment.TopEnd).padding(2.dp)
-        )
     }
 }
 
@@ -463,7 +431,7 @@ fun StatCard(
 }
 
 
-/** Poster-shaped library card using locally generated art when no poster is available. */
+/** Grid media card with a neutral type icon when item data has no real artwork. */
 @Composable
 fun PosterCard(
     item: DownloadItem,

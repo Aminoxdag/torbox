@@ -179,7 +179,11 @@ fun LibraryScreen(
                         modifier = Modifier.weight(1f)
                     )
                     Text(
-                        if (grid) "POSTERS" else "LIST",
+                        if (grid) {
+                            if (strings.library == "المكتبة") "شبكة" else "GRID"
+                        } else {
+                            if (strings.library == "المكتبة") "قائمة" else "LIST"
+                        },
                         color = TorboxColors.Primary.copy(alpha = 0.85f),
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold
