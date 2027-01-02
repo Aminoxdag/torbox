@@ -321,7 +321,7 @@ fun SettingsScreen(state: UiState, viewModel: AppViewModel) {
         item {
             PremiumCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(20.dp)) {
-                    Text("TorBox Preview 2.0.1", style = MaterialTheme.typography.titleMedium)
+                    Text("TorBox Preview 2.0.2", style = MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.height(6.dp))
                     Text(
                         "Native Android app (Kotlin + Jetpack Compose) using the official " +

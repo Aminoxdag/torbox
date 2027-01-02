@@ -64,8 +64,8 @@ fun SearchScreen(
     }
     val results = state.searchResults
 
-    Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
-        Spacer(Modifier.height(18.dp))
+    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+        Spacer(Modifier.height(14.dp))
         Text(
             strings.search,
             style = MaterialTheme.typography.headlineMedium,
@@ -76,7 +76,7 @@ fun SearchScreen(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.bodySmall
         )
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(12.dp))
         OutlinedTextField(
             value = query,
             onValueChange = {
@@ -101,16 +101,17 @@ fun SearchScreen(
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             keyboardActions = KeyboardActions(onSearch = { viewModel.search(query) }),
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(50),
+            shape = RoundedCornerShape(14.dp),
             colors = OutlinedTextFieldDefaults.colors(
                 focusedBorderColor = TorboxColors.Primary,
                 focusedLabelColor = TorboxColors.Primary,
-                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-                focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant
+                unfocusedBorderColor = Color(0xFF1B2921),
+                unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                focusedContainerColor = MaterialTheme.colorScheme.surface
             )
         )
 
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(10.dp))
         var discovery by remember { mutableStateOf("all") }
         val discoveryChips = listOf(
             "all" to strings.all,
@@ -123,13 +124,13 @@ fun SearchScreen(
                 Chip(label, discovery == key) { discovery = key }
             }
         }
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(10.dp))
         Box(
             Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(16.dp))
-                .background(Color(0xFF07110E))
-                .padding(horizontal = 14.dp, vertical = 11.dp)
+                .background(MaterialTheme.colorScheme.surface)
+                .padding(horizontal = 12.dp, vertical = 10.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
@@ -144,7 +145,7 @@ fun SearchScreen(
                     if (query.isBlank()) strings.recentlyAdded
                     else if (strings.search == "بحث") "نتائج مطابقة لـ «$query»"
                     else "Matches for “$query”",
-                    color = Color(0xFFC5E8D9),
+                    color = MaterialTheme.colorScheme.onSurface,
                     style = MaterialTheme.typography.labelLarge,
                     maxLines = 1,
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis

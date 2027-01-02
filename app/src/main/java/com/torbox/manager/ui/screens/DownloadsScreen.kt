@@ -121,7 +121,7 @@ fun DownloadsScreen(
             contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 110.dp)
         ) {
             item {
-                Spacer(Modifier.height(22.dp))
+                Spacer(Modifier.height(14.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(
@@ -161,12 +161,12 @@ fun DownloadsScreen(
                         }
                     }
                 }
-                Spacer(Modifier.height(18.dp))
+                Spacer(Modifier.height(14.dp))
                 Row(
                     Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(50))
-                        .background(Color(0xFF101612))
+                        .background(MaterialTheme.colorScheme.surface)
                         .border(1.dp, Color(0xFF1E2A23), RoundedCornerShape(50))
                         .padding(4.dp),
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -195,7 +195,7 @@ fun DownloadsScreen(
                         }
                     }
                 }
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(12.dp))
                 Text(
                     if (strings.downloads == "التنزيلات") "تصفية حسب النوع" else "Filter by type",
                     color = Color(0xFF7F8D84),
@@ -235,7 +235,7 @@ fun DownloadsScreen(
                     PremiumCard(
                         Modifier
                             .fillMaxWidth()
-                            .border(1.dp, Color(0xFF26382E), RoundedCornerShape(22.dp))
+                            .border(1.dp, Color(0xFF1B2921), RoundedCornerShape(18.dp))
                     ) {
                         Row(
                             Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
@@ -276,9 +276,9 @@ fun DownloadsScreen(
                     PremiumCard(
                         Modifier
                             .fillMaxWidth()
-                            .border(1.dp, Color(0xFF1C2A22), RoundedCornerShape(22.dp))
+                            .border(1.dp, Color(0xFF1B2921), RoundedCornerShape(18.dp))
                     ) {
-                        Box(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                        Box(Modifier.padding(horizontal = 10.dp, vertical = 7.dp)) {
                             DownloadRow(item, onClick = { onOpenItem(item) }) {
                                 IconButton(onClick = { viewModel.control(item, "delete") }) {
                                     Icon(Icons.Filled.Delete, contentDescription = "Delete", tint = TorboxColors.Danger)

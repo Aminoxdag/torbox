@@ -123,13 +123,13 @@ fun LibraryScreen(
         onRefresh = { viewModel.refreshAll() },
         modifier = Modifier.fillMaxSize()
     ) {
-        Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
-            Spacer(Modifier.height(18.dp))
+        Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+            Spacer(Modifier.height(14.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(
                         strings.library,
-                        style = MaterialTheme.typography.headlineMedium,
+                        style = MaterialTheme.typography.headlineLarge,
                         fontWeight = FontWeight.Black
                     )
                     Text(
@@ -141,14 +141,18 @@ fun LibraryScreen(
                 IconButton(
                     onClick = { showOptions = true },
                     modifier = Modifier.clip(androidx.compose.foundation.shape.CircleShape)
-                        .background(TorboxColors.Primary.copy(alpha = 0.18f))
+                        .background(MaterialTheme.colorScheme.surface)
                 ) {
                     Icon(
                         Icons.Filled.Add, contentDescription = "Add category",
                         tint = TorboxColors.Primary
                     )
                 }
-                IconButton(onClick = { grid = !grid }) {
+                IconButton(
+                    onClick = { grid = !grid },
+                    modifier = Modifier.clip(androidx.compose.foundation.shape.CircleShape)
+                        .background(MaterialTheme.colorScheme.surface)
+                ) {
                     Icon(
                         if (grid) Icons.Filled.ViewList else Icons.Filled.GridView,
                         contentDescription = if (grid) "List view" else "Grid view",
@@ -156,13 +160,13 @@ fun LibraryScreen(
                     )
                 }
             }
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(10.dp))
             Box(
                 Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(16.dp))
-                    .background(Color(0xFF07110E))
-                    .padding(horizontal = 14.dp, vertical = 11.dp)
+                    .background(MaterialTheme.colorScheme.surface)
+                    .padding(horizontal = 12.dp, vertical = 10.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(
@@ -174,7 +178,7 @@ fun LibraryScreen(
                     Text(
                         if (strings.library == "المكتبة") "عرض ${filtered.size} عنصرًا"
                         else "Showing ${filtered.size} items",
-                        color = Color(0xFFC5E8D9),
+                        color = MaterialTheme.colorScheme.onSurface,
                         style = MaterialTheme.typography.labelLarge,
                         modifier = Modifier.weight(1f)
                     )

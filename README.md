@@ -7,7 +7,7 @@ Not a website, not a WebView — Kotlin + Jetpack Compose + Material 3.
 
 ## Download
 
-Download `TorboxPreview-2.0.1.apk` from the artifact of the latest successful
+Download `TorboxPreview-2.0.2.apk` from the artifact of the latest successful
 GitHub Actions run on the `preview` branch. This preview installs alongside the
 original app; its workflow uploads an APK artifact and does not create a Release.
 Then paste your TorBox API key from torbox.app → Settings.
@@ -51,7 +51,7 @@ Based on the official OpenAPI spec at <https://api.torbox.app/openapi.json>:
 
 ```
 app/src/main/java/com/torbox/manager/
-├── MainActivity.kt          # Navigation Compose + floating bottom bar
+├── MainActivity.kt          # Navigation Compose + full-width bottom bar
 ├── TorboxApp.kt             # Application
 ├── di/AppContainer.kt       # Manual dependency injection
 ├── data/

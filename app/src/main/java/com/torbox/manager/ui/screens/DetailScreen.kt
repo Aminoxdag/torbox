@@ -6,6 +6,9 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -15,12 +18,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
@@ -49,6 +53,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -62,7 +68,6 @@ import com.torbox.manager.data.local.PlayerMode
 import com.torbox.manager.ui.AppViewModel
 import com.torbox.manager.ui.LocalStrings
 import com.torbox.manager.ui.Chip
-import com.torbox.manager.ui.CoverArt
 import com.torbox.manager.ui.GhostButton
 import com.torbox.manager.ui.PremiumCard
 import com.torbox.manager.ui.PrimaryButton
@@ -197,42 +202,50 @@ fun DetailScreen(
     }
 
     LazyColumn(
-        Modifier.fillMaxSize().padding(horizontal = 20.dp),
+        Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .padding(horizontal = 20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
             Spacer(Modifier.height(14.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-                }
-                Text(
-                    item.type.label,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.labelLarge,
-                    modifier = Modifier.weight(1f)
-                )
-                IconButton(onClick = { viewModel.toggleFavorite(item) }) {
-                    Icon(
-                        if (isFavorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
-                        contentDescription = "Favorite",
-                        tint = if (isFavorite) TorboxColors.Danger
-                        else MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-            Spacer(Modifier.height(8.dp))
-            Row {
-                CoverArt(item, Modifier.size(width = 126.dp, height = 178.dp))
-                Spacer(Modifier.width(18.dp))
-                Column(Modifier.weight(1f)) {
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(28.dp))
+                    .background(MaterialTheme.colorScheme.surface)
+                    .border(1.dp, TorboxColors.Primary.copy(alpha = 0.22f), RoundedCornerShape(28.dp))
+                    .padding(18.dp)
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            Modifier
+                                .size(8.dp)
+                                .clip(CircleShape)
+                                .background(TorboxColors.Primary)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            item.type.label.uppercase(),
+                            color = TorboxColors.Primary.copy(alpha = 0.88f),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Spacer(Modifier.weight(1f))
+                        IconButton(onClick = onBack) {
+                            Icon(Icons.Filled.Close, contentDescription = "Close")
+                        }
+                    }
                     Text(
                         displayTitle(item),
                         color = MaterialTheme.colorScheme.onSurface,
                         style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Black
+                        fontWeight = FontWeight.Black,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis
                     )
-                    Spacer(Modifier.height(6.dp))
                     Text(
                         listOfNotNull(
                             extractYear(item.name),
@@ -241,31 +254,54 @@ fun DetailScreen(
                             "${item.files.size} files"
                         ).joinToString("  ·  "),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.bodyMedium
+                        style = MaterialTheme.typography.bodyMedium,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
                     )
-                    Spacer(Modifier.height(10.dp))
-                    StatusPill(item)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        StatusPill(item)
+                        if (item.cached) {
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                strings.cachedOnTorbox,
+                                color = TorboxColors.Primary.copy(alpha = 0.82f),
+                                style = MaterialTheme.typography.labelSmall
+                            )
+                        }
+                    }
                     if (item.isDownloading) {
-                        Spacer(Modifier.height(12.dp))
                         AnimatedProgress(item.progress.toFloat())
-                        Spacer(Modifier.height(6.dp))
                         Text(
                             "${(item.progress * 100).toInt()}% · ${formatSpeed(item.downloadSpeed)} · ETA ${formatEta(item.eta)}",
                             color = TorboxColors.Info,
                             style = MaterialTheme.typography.bodySmall
                         )
                     }
+                    PrimaryButton(
+                        text = if (busy) strings.preparingStream else strings.play,
+                        onClick = { playFile(item.mainVideoFile) },
+                        icon = Icons.Filled.PlayArrow,
+                        loading = busy,
+                        enabled = item.isCompleted && item.files.isNotEmpty(),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        GhostButton(
+                            if (isFavorite) if (strings.play == "تشغيل") "في المفضلة" else "Favorite"
+                            else if (strings.play == "تشغيل") "إضافة للمفضلة" else "Add favorite",
+                            onClick = { viewModel.toggleFavorite(item) },
+                            icon = if (isFavorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+                            modifier = Modifier.weight(1f)
+                        )
+                        GhostButton(
+                            if (item.airlocked) strings.removeAirlock else strings.airlockIt,
+                            onClick = { viewModel.editItem(item, null, null, !item.airlocked) },
+                            icon = if (item.airlocked) Icons.Filled.LockOpen else Icons.Filled.Lock,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
                 }
             }
-            Spacer(Modifier.height(18.dp))
-            PrimaryButton(
-                text = if (busy) strings.preparingStream else strings.play,
-                onClick = { playFile(item.mainVideoFile) },
-                icon = Icons.Filled.PlayArrow,
-                loading = busy,
-                enabled = item.isCompleted && item.files.isNotEmpty(),
-                modifier = Modifier.fillMaxWidth()
-            )
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 GhostButton(
@@ -563,5 +599,3 @@ private fun DetailRow(label: String, value: String) {
         )
     }
 }
-
-
