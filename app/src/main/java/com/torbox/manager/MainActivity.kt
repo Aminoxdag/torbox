@@ -370,12 +370,12 @@ private fun MainTabs(
                 .align(Alignment.BottomCenter)
                 .padding(horizontal = 16.dp, vertical = 14.dp)
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(28.dp))
+                .clip(RoundedCornerShape(50))
                 .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.96f))
                 .border(
                     1.dp,
                     MaterialTheme.colorScheme.outline.copy(alpha = 0.6f),
-                    RoundedCornerShape(28.dp)
+                    RoundedCornerShape(50)
                 )
                 .padding(horizontal = 8.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -386,9 +386,9 @@ private fun MainTabs(
                 Column(
                     Modifier
                         .weight(1f)
-                        .clip(RoundedCornerShape(20.dp))
+                        .clip(RoundedCornerShape(50))
                         .background(
-                            if (selected) TorboxColors.Primary.copy(alpha = 0.16f)
+                            if (selected) Color(0xFF0C3B2A)
                             else Color.Transparent
                         )
                         .clickable { go(tab) }
@@ -403,13 +403,22 @@ private fun MainTabs(
                             else MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(23.dp)
                         )
-                        if (tab == Tab.DOWNLOADS &&
-                            state.items.any { it.isDownloading }
-                        ) {
+                        val activeCount = state.items.count { it.isDownloading }
+                        if (tab == Tab.DOWNLOADS && activeCount > 0) {
                             Box(
-                                Modifier.size(8.dp).clip(CircleShape)
+                                Modifier
+                                    .clip(CircleShape)
                                     .background(TorboxColors.Primary)
-                            )
+                                    .padding(horizontal = 5.dp, vertical = 1.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    activeCount.toString(),
+                                    color = Color(0xFF032117),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = androidx.compose.ui.text.font.FontWeight.Bold
+                                )
+                            }
                         }
                     }
                     Spacer(Modifier.height(3.dp))

@@ -18,17 +18,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AddLink
-import androidx.compose.material.icons.filled.CloudDownload
-import androidx.compose.material.icons.filled.CloudDone
-import androidx.compose.material.icons.filled.CloudUpload
-import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Inbox
-import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Storage
-import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -47,11 +40,11 @@ import com.torbox.manager.data.api.DownloadItem
 import com.torbox.manager.ui.AnimatedProgress
 import com.torbox.manager.ui.AppViewModel
 import com.torbox.manager.ui.EmptyState
-import com.torbox.manager.ui.ItemCard
+import com.torbox.manager.ui.DownloadRow
+import com.torbox.manager.ui.PosterCard
 import com.torbox.manager.ui.LocalStrings
 import com.torbox.manager.ui.PremiumCard
 import com.torbox.manager.ui.SectionHeader
-import com.torbox.manager.ui.StatCard
 import com.torbox.manager.ui.UiState
 import com.torbox.manager.ui.theme.TorboxColors
 import com.torbox.manager.util.daysUntil
@@ -90,18 +83,44 @@ fun HomeScreen(
             item {
                 Spacer(Modifier.height(18.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        Modifier.size(48.dp).clip(CircleShape)
+                            .background(TorboxColors.Primary.copy(alpha = 0.18f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            (user?.email ?: "T").take(1).uppercase(),
+                            color = TorboxColors.Primary,
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Black
+                        )
+                    }
+                    Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         Text(
-                            "Torbox Manager",
+                            if (strings.home == "الرئيسية") "مرحبًا" else "Hello",
                             style = MaterialTheme.typography.headlineMedium,
                             fontWeight = FontWeight.Black
                         )
                         Text(
-                            if (state.offlineSnapshot) strings.offlineSnapshot else strings.subtitleHome,
+                            if (state.offlineSnapshot) strings.offlineSnapshot
+                            else if (strings.home == "الرئيسية") "مكتبتك السحابية جاهزة"
+                            else "Your cloud library is ready",
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             style = MaterialTheme.typography.bodyMedium
                         )
                     }
+                    IconButton(
+                        onClick = { onAdd() },
+                        modifier = Modifier.clip(CircleShape)
+                            .background(TorboxColors.Primary.copy(alpha = 0.18f))
+                    ) {
+                        Icon(
+                            Icons.Filled.Add, contentDescription = strings.add,
+                            tint = TorboxColors.Primary
+                        )
+                    }
+                    Spacer(Modifier.width(8.dp))
                     IconButton(
                         onClick = { viewModel.refreshAll() },
                         modifier = Modifier.clip(CircleShape)
@@ -184,6 +203,17 @@ fun HomeScreen(
                                 )
                             }
                         }
+                        Spacer(Modifier.height(14.dp))
+                        Row {
+                            HeroStat(strings.active, active.size.toString(), Modifier.weight(1f))
+                            HeroStat(strings.completed, completed.size.toString(), Modifier.weight(1f))
+                            HeroStat(strings.queued, state.queued.size.toString(), Modifier.weight(1f))
+                            HeroStat(
+                                strings.ratio,
+                                String.format("%.2f", state.stats?.general?.ratio ?: 0.0),
+                                Modifier.weight(1f)
+                            )
+                        }
                         if (airlockLimit > 0) {
                             Spacer(Modifier.height(16.dp))
                             Row {
@@ -208,66 +238,22 @@ fun HomeScreen(
                 }
             }
 
-            item {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    StatCard(
-                        strings.activeDownloads, active.size.toString(),
-                        Icons.Filled.Download, Modifier.weight(1f), TorboxColors.Info
-                    )
-                    StatCard(
-                        strings.completed, completed.size.toString(),
-                        Icons.Filled.CloudDone, Modifier.weight(1f)
-                    )
-                }
-                Spacer(Modifier.height(12.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    StatCard(
-                        strings.totalDownloaded,
-                        formatBytes(
-                            state.stats?.general?.totalDownloaded
-                                ?: user?.totalBytesDownloaded ?: 0
-                        ),
-                        Icons.Filled.CloudDownload, Modifier.weight(1f)
-                    )
-                    StatCard(
-                        strings.totalUploaded,
-                        formatBytes(
-                            state.stats?.general?.totalUploaded
-                                ?: user?.totalBytesUploaded ?: 0
-                        ),
-                        Icons.Filled.CloudUpload, Modifier.weight(1f), TorboxColors.Warning
-                    )
-                }
-                Spacer(Modifier.height(12.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    StatCard(
-                        strings.ratio,
-                        String.format("%.2f", state.stats?.general?.ratio ?: 0.0),
-                        Icons.Filled.SwapVert, Modifier.weight(1f)
-                    )
-                    StatCard(
-                        strings.queued, state.queued.size.toString(),
-                        Icons.Filled.Storage, Modifier.weight(1f), TorboxColors.Info
-                    )
-                }
-            }
-
-            item {
-                SectionHeader(strings.quickActions)
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    QuickAction(
-                        strings.addMagnetLink, Icons.Filled.AddLink, Modifier.weight(1f)
-                    ) { onAdd() }
-                    QuickAction(
-                        strings.myLibrary, Icons.Filled.Link, Modifier.weight(1f)
-                    ) { onOpenLibrary() }
-                }
-            }
-
             if (active.isNotEmpty()) {
-                item { SectionHeader(strings.downloadingNow, strings.seeAll) { onOpenDownloads() } }
-                items(active.take(5), key = { it.key }) { item ->
-                    ItemCard(item, onClick = { onOpenItem(item) })
+                item {
+                    SectionHeader(
+                        "${strings.activeDownloads} · ${active.size}",
+                        strings.seeAll
+                    ) { onOpenDownloads() }
+                    PremiumCard(Modifier.fillMaxWidth()) {
+                        Column(
+                            Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            active.take(4).forEach { item ->
+                                DownloadRow(item, onClick = { onOpenItem(item) })
+                            }
+                        }
+                    }
                 }
             }
 
@@ -281,8 +267,17 @@ fun HomeScreen(
                     )
                 }
             } else {
-                items(items.take(8), key = { it.key }) { item ->
-                    ItemCard(item, onClick = { onOpenItem(item) })
+                items(items.take(9).chunked(3)) { rowItems ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        rowItems.forEach { item ->
+                            PosterCard(
+                                item,
+                                onClick = { onOpenItem(item) },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                        repeat(3 - rowItems.size) { Spacer(Modifier.weight(1f)) }
+                    }
                 }
             }
 
@@ -348,21 +343,3 @@ private fun HeroStat(label: String, value: String, modifier: Modifier = Modifier
     }
 }
 
-@Composable
-private fun QuickAction(
-    label: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit
-) {
-    PremiumCard(modifier.clickable { onClick() }) {
-        Row(
-            Modifier.padding(horizontal = 16.dp, vertical = 18.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(icon, contentDescription = null, tint = TorboxColors.Primary, modifier = Modifier.size(22.dp))
-            Spacer(Modifier.width(10.dp))
-            Text(label, style = MaterialTheme.typography.labelLarge)
-        }
-    }
-}

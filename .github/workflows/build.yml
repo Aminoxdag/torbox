@@ -34,22 +34,22 @@ jobs:
       - name: Prepare APK
         run: |
           mkdir -p dist
-          cp app/build/outputs/apk/debug/app-debug.apk dist/TorboxPreview-1.9.0.apk
+          cp app/build/outputs/apk/debug/app-debug.apk dist/TorboxPreview-1.9.1.apk
           ls -lh dist/
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: TorboxManager-debug-apk
-          path: dist/TorboxPreview-1.9.0.apk
+          path: dist/TorboxPreview-1.9.1.apk
           if-no-files-found: error
 
       - name: Publish GitHub Release
         if: github.ref == 'refs/heads/preview'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: preview-1.9.0-build.${{ github.run_number }}
-          name: Torbox Preview 1.9.0 (build ${{ github.run_number }})
+          tag_name: preview-1.9.1-build.${{ github.run_number }}
+          name: Torbox Preview 1.9.1 (build ${{ github.run_number }})
           body: |
             Native Android app for managing a TorBox account.
 
@@ -58,7 +58,7 @@ jobs:
             - API key encrypted with Android Keystore on device
             - Debug-signed APK, installable directly on Android 8.0+
 
-            Download `TorboxPreview-1.9.0.apk` below and install it, then paste your TorBox API key from torbox.app → Settings.
-          files: dist/TorboxPreview-1.9.0.apk
+            Download `TorboxPreview-1.9.1.apk` below and install it, then paste your TorBox API key from torbox.app → Settings.
+          files: dist/TorboxPreview-1.9.1.apk
           prerelease: true
           fail_on_unmatched_files: true

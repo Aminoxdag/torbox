@@ -20,6 +20,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CloudDone
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.Tv
@@ -247,12 +249,12 @@ fun CoverArt(item: DownloadItem, modifier: Modifier = Modifier) {
     }
     Box(
         modifier
-            .clip(RoundedCornerShape(18.dp))
+            .clip(RoundedCornerShape(14.dp))
             .background(gradient)
             .border(
                 1.dp,
                 if (item.airlocked) Color(0xFF3D4A8A) else Color.White.copy(alpha = 0.07f),
-                RoundedCornerShape(18.dp)
+                RoundedCornerShape(14.dp)
             )
     ) {
         Text(
@@ -454,5 +456,118 @@ fun StatCard(
                 style = MaterialTheme.typography.bodySmall
             )
         }
+    }
+}
+
+
+/** Gemini-style poster card: 2:3 cover, quality badge, title + year below. */
+@Composable
+fun PosterCard(
+    item: DownloadItem,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    favorite: Boolean? = null,
+    onFavorite: (() -> Unit)? = null
+) {
+    Column(modifier.clickable { onClick() }) {
+        Box {
+            CoverArt(
+                item,
+                Modifier.fillMaxWidth().aspectRatio(2f / 3f)
+            )
+            if (favorite != null && onFavorite != null) {
+                Box(
+                    Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(6.dp)
+                        .size(30.dp)
+                        .clip(CircleShape)
+                        .background(Color.Black.copy(alpha = 0.45f))
+                        .clickable { onFavorite() },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        if (favorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+                        contentDescription = "Favorite",
+                        tint = if (favorite) TorboxColors.Danger else Color.White,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(
+            displayTitle(item),
+            color = MaterialTheme.colorScheme.onSurface,
+            style = MaterialTheme.typography.bodySmall,
+            fontWeight = FontWeight.Bold,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
+        )
+        val meta = listOfNotNull(
+            extractYear(item.name),
+            extractQuality(item.name)?.uppercase()
+        ).joinToString("  ·  ")
+        if (meta.isNotEmpty()) {
+            Spacer(Modifier.height(2.dp))
+            Text(
+                meta,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.labelSmall,
+                maxLines = 1
+            )
+        }
+    }
+}
+
+/** Compact download row used inside one card on Home and as Downloads cards. */
+@Composable
+fun DownloadRow(
+    item: DownloadItem,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    trailing: @Composable (() -> Unit)? = null
+) {
+    Row(
+        modifier.clickable { onClick() }.padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        CoverArt(item, Modifier.size(width = 46.dp, height = 62.dp))
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                displayTitle(item),
+                color = MaterialTheme.colorScheme.onSurface,
+                style = MaterialTheme.typography.titleMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                listOfNotNull(
+                    extractQuality(item.name)?.uppercase(),
+                    item.type.label,
+                    formatBytes(item.size),
+                    if (item.downloadSpeed > 0) formatSpeed(item.downloadSpeed) else null
+                ).joinToString("  ·  "),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Spacer(Modifier.height(7.dp))
+            if (item.isDownloading || (!item.isCompleted && item.progress > 0)) {
+                AnimatedProgress(item.progress.toFloat())
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "${(item.progress * 100).toInt()}%  ·  ETA ${formatEta(item.eta)}",
+                    color = TorboxColors.Primary,
+                    style = MaterialTheme.typography.labelSmall
+                )
+            } else {
+                StatusPill(item)
+            }
+        }
+        trailing?.invoke()
     }
 }

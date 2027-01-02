@@ -1,6 +1,9 @@
 package com.torbox.manager.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -35,7 +38,8 @@ import androidx.compose.ui.unit.dp
 import com.torbox.manager.data.api.DownloadItem
 import com.torbox.manager.ui.AppViewModel
 import com.torbox.manager.ui.EmptyState
-import com.torbox.manager.ui.ItemCard
+import com.torbox.manager.ui.Chip
+import com.torbox.manager.ui.PosterCard
 import com.torbox.manager.ui.LocalStrings
 import com.torbox.manager.ui.SectionHeader
 import com.torbox.manager.ui.UiState
@@ -92,7 +96,7 @@ fun SearchScreen(
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             keyboardActions = KeyboardActions(onSearch = { viewModel.search(query) }),
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(20.dp),
+            shape = RoundedCornerShape(50),
             colors = OutlinedTextFieldDefaults.colors(
                 focusedBorderColor = TorboxColors.Primary,
                 focusedLabelColor = TorboxColors.Primary,
@@ -101,12 +105,59 @@ fun SearchScreen(
             )
         )
 
+        Spacer(Modifier.height(14.dp))
+        var discovery by remember { mutableStateOf("all") }
+        val discoveryChips = listOf(
+            "all" to strings.all,
+            "movies" to strings.movies,
+            "tv" to strings.tvShows,
+            "airlock" to strings.airlock
+        )
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(discoveryChips) { (key, label) ->
+                Chip(label, discovery == key) { discovery = key }
+            }
+        }
+        fun discoveryFilter(list: List<DownloadItem>) = when (discovery) {
+            "movies" -> list.filter { !com.torbox.manager.util.isTvShow(it.name) }
+            "tv" -> list.filter { com.torbox.manager.util.isTvShow(it.name) }
+            "airlock" -> list.filter { it.airlocked }
+            else -> list
+        }
+
         when {
-            query.isBlank() -> EmptyState(
-                Icons.Filled.Search,
-                strings.searchLibrary,
-                strings.searchHint
-            )
+            query.isBlank() -> {
+                SectionHeader(strings.recentlyAdded)
+                val recent = discoveryFilter(state.items).take(12)
+                if (recent.isEmpty()) {
+                    EmptyState(
+                        Icons.Filled.Search,
+                        strings.searchLibrary,
+                        strings.searchHint
+                    )
+                } else {
+                    LazyColumn(
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                        modifier = Modifier.fillMaxSize()
+                    ) {
+                        items(recent.chunked(3)) { rowItems ->
+                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                rowItems.forEach { item ->
+                                    PosterCard(
+                                        item,
+                                        onClick = { onOpenItem(item) },
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                }
+                                repeat(3 - rowItems.size) {
+                                    Spacer(Modifier.weight(1f))
+                                }
+                            }
+                        }
+                        item { Spacer(Modifier.height(110.dp)) }
+                    }
+                }
+            }
             results != null -> {
                 SectionHeader("${results.size} · TorBox")
                 if (results.isEmpty()) {
@@ -117,11 +168,22 @@ fun SearchScreen(
                     )
                 } else {
                     LazyColumn(
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
                         modifier = Modifier.fillMaxSize()
                     ) {
-                        items(results, key = { it.key }) { item ->
-                            ItemCard(item, onClick = { onOpenItem(item) })
+                        items(discoveryFilter(results).chunked(3)) { rowItems ->
+                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                rowItems.forEach { item ->
+                                    PosterCard(
+                                        item,
+                                        onClick = { onOpenItem(item) },
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                }
+                                repeat(3 - rowItems.size) {
+                                    Spacer(Modifier.weight(1f))
+                                }
+                            }
                         }
                         item { Spacer(Modifier.height(110.dp)) }
                     }
@@ -137,11 +199,22 @@ fun SearchScreen(
                     )
                 } else {
                     LazyColumn(
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
                         modifier = Modifier.fillMaxSize()
                     ) {
-                        items(localMatches, key = { it.key }) { item ->
-                            ItemCard(item, onClick = { onOpenItem(item) })
+                        items(discoveryFilter(localMatches).chunked(3)) { rowItems ->
+                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                rowItems.forEach { item ->
+                                    PosterCard(
+                                        item,
+                                        onClick = { onOpenItem(item) },
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                }
+                                repeat(3 - rowItems.size) {
+                                    Spacer(Modifier.weight(1f))
+                                }
+                            }
                         }
                         item { Spacer(Modifier.height(110.dp)) }
                     }

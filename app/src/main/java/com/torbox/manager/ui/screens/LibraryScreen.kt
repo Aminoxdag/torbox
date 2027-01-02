@@ -55,7 +55,7 @@ import androidx.compose.ui.unit.dp
 import com.torbox.manager.data.api.DownloadItem
 import com.torbox.manager.ui.AppViewModel
 import com.torbox.manager.ui.Chip
-import com.torbox.manager.ui.CoverArt
+import com.torbox.manager.ui.PosterCard
 import com.torbox.manager.ui.EmptyState
 import com.torbox.manager.ui.ItemCard
 import com.torbox.manager.ui.PremiumCard
@@ -137,6 +137,16 @@ fun LibraryScreen(
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
+                IconButton(
+                    onClick = { showOptions = true },
+                    modifier = Modifier.clip(androidx.compose.foundation.shape.CircleShape)
+                        .background(TorboxColors.Primary.copy(alpha = 0.18f))
+                ) {
+                    Icon(
+                        Icons.Filled.Add, contentDescription = "Add category",
+                        tint = TorboxColors.Primary
+                    )
+                }
                 IconButton(onClick = { grid = !grid }) {
                     Icon(
                         if (grid) Icons.Filled.ViewList else Icons.Filled.GridView,
@@ -176,7 +186,7 @@ fun LibraryScreen(
                         .clip(RoundedCornerShape(50))
                         .background(
                             if (categoryId != null || sort != LibrarySort.RECENT)
-                                TorboxColors.Primary
+                                Color(0xFF0C3B2A)
                             else MaterialTheme.colorScheme.surfaceVariant
                         )
                         .clickable { showOptions = true }
@@ -187,7 +197,7 @@ fun LibraryScreen(
                             Icons.Filled.Tune,
                             contentDescription = "Sort and categories",
                             tint = if (categoryId != null || sort != LibrarySort.RECENT)
-                                Color(0xFF042012)
+                                Color(0xFFA7D8C2)
                             else MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.size(18.dp)
                         )
@@ -195,7 +205,7 @@ fun LibraryScreen(
                         Text(
                             if (strings.library == "المكتبة") "ترتيب" else "Sort",
                             color = if (categoryId != null || sort != LibrarySort.RECENT)
-                                Color(0xFF042012)
+                                Color(0xFFA7D8C2)
                             else MaterialTheme.colorScheme.onSurface,
                             style = MaterialTheme.typography.labelLarge
                         )
@@ -212,21 +222,21 @@ fun LibraryScreen(
                 )
             } else if (grid) {
                 LazyVerticalGrid(
-                    columns = GridCells.Fixed(2),
+                    columns = GridCells.Fixed(3),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                     modifier = Modifier.fillMaxSize()
                 ) {
                     gridItems(filtered.take(visibleCount), key = { it.key }) { item ->
-                        GridCard(
+                        PosterCard(
                             item = item,
+                            onClick = { onOpenItem(item) },
                             favorite = item.key in favoriteKeys,
-                            onFavorite = { viewModel.toggleFavorite(item) },
-                            onClick = { onOpenItem(item) }
+                            onFavorite = { viewModel.toggleFavorite(item) }
                         )
                     }
                     if (filtered.size > visibleCount) {
-                        item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(2) }) {
+                        item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(3) }) {
                             com.torbox.manager.ui.GhostButton(
                                 "عرض المزيد (${filtered.size - visibleCount})",
                                 onClick = { visibleCount += 48 },
@@ -348,59 +358,3 @@ fun LibraryScreen(
 
 }
 
-@Composable
-private fun GridCard(
-    item: DownloadItem,
-    favorite: Boolean,
-    onFavorite: () -> Unit,
-    onClick: () -> Unit
-) {
-    Column(Modifier.fillMaxWidth()) {
-        Box {
-            CoverArt(
-                item,
-                Modifier
-                    .fillMaxWidth()
-                    .height(238.dp)
-                    .clip(RoundedCornerShape(18.dp))
-                    .clickable { onClick() }
-            )
-            IconButton(
-                onClick = onFavorite,
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(6.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(Color.Black.copy(alpha = 0.35f))
-            ) {
-                Icon(
-                    if (favorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
-                    contentDescription = "Favorite",
-                    tint = if (favorite) TorboxColors.Danger else Color.White
-                )
-            }
-        }
-        Spacer(Modifier.height(10.dp))
-        Text(
-            displayTitle(item),
-            color = MaterialTheme.colorScheme.onSurface,
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.clickable { onClick() }
-        )
-        Spacer(Modifier.height(4.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            StatusPill(item)
-            Spacer(Modifier.width(8.dp))
-            Text(
-                listOfNotNull(extractYear(item.name), formatBytes(item.size))
-                    .joinToString("  ·  "),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodySmall,
-                maxLines = 1
-            )
-        }
-    }
-}

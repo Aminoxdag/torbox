@@ -4,7 +4,11 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -42,6 +46,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -52,7 +58,7 @@ import com.torbox.manager.ui.AppViewModel
 import com.torbox.manager.ui.Chip
 import com.torbox.manager.ui.EmptyState
 import com.torbox.manager.ui.GhostButton
-import com.torbox.manager.ui.ItemCard
+import com.torbox.manager.ui.DownloadRow
 import com.torbox.manager.ui.PremiumCard
 import com.torbox.manager.ui.PrimaryButton
 import com.torbox.manager.ui.SectionHeader
@@ -62,6 +68,8 @@ import com.torbox.manager.ui.theme.TorboxColors
 import com.torbox.manager.util.relativeTime
 
 private enum class DownloadFilter { ALL, ACTIVE, COMPLETED, AIRLOCK, TORRENTS, WEB, USENET }
+
+private enum class DownloadTab { ACTIVE, QUEUED, COMPLETED }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -74,16 +82,27 @@ fun DownloadsScreen(
 ) {
     val strings = LocalStrings.current
     var filter by remember { mutableStateOf(DownloadFilter.ALL) }
+    var tab by remember {
+        mutableStateOf(
+            if (state.items.any { it.isDownloading }) DownloadTab.ACTIVE
+            else DownloadTab.COMPLETED
+        )
+    }
     var visibleCount by remember(filter) { mutableStateOf(48) }
-    val filtered = remember(state.items, filter) {
+    val filtered = remember(state.items, filter, tab) {
+        val byTab = when (tab) {
+            DownloadTab.ACTIVE -> state.items.filter { it.isDownloading }
+            DownloadTab.QUEUED -> emptyList()
+            DownloadTab.COMPLETED -> state.items.filter { it.isCompleted }
+        }
         when (filter) {
-            DownloadFilter.ALL -> state.items
-            DownloadFilter.ACTIVE -> state.items.filter { it.isDownloading }
-            DownloadFilter.COMPLETED -> state.items.filter { it.isCompleted }
-            DownloadFilter.AIRLOCK -> state.items.filter { it.airlocked }
-            DownloadFilter.TORRENTS -> state.items.filter { it.type == ItemType.TORRENT }
-            DownloadFilter.WEB -> state.items.filter { it.type == ItemType.WEBDL }
-            DownloadFilter.USENET -> state.items.filter { it.type == ItemType.USENET }
+            DownloadFilter.ALL -> byTab
+            DownloadFilter.ACTIVE -> byTab.filter { it.isDownloading }
+            DownloadFilter.COMPLETED -> byTab.filter { it.isCompleted }
+            DownloadFilter.AIRLOCK -> byTab.filter { it.airlocked }
+            DownloadFilter.TORRENTS -> byTab.filter { it.type == ItemType.TORRENT }
+            DownloadFilter.WEB -> byTab.filter { it.type == ItemType.WEBDL }
+            DownloadFilter.USENET -> byTab.filter { it.type == ItemType.USENET }
         }
     }
 
@@ -111,32 +130,73 @@ fun DownloadsScreen(
                             style = MaterialTheme.typography.bodySmall
                         )
                     }
-                    PrimaryButton(
-                        text = strings.add,
-                        onClick = { onShowAddChange(true) },
-                        icon = Icons.Filled.Add
-                    )
-                }
-                Spacer(Modifier.height(14.dp))
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(
-                        listOf(
-                            DownloadFilter.ALL to strings.all,
-                            DownloadFilter.ACTIVE to strings.active,
-                            DownloadFilter.COMPLETED to strings.completed,
-                            DownloadFilter.AIRLOCK to strings.airlock
-                        )
-                    ) { (entry, label) ->
-                        val count = when (entry) {
-                            DownloadFilter.ALL -> state.items.size
-                            DownloadFilter.ACTIVE -> state.items.count { it.isDownloading }
-                            DownloadFilter.COMPLETED -> state.items.count { it.isCompleted }
-                            else -> state.items.count { it.airlocked }
+                    Box(
+                        Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(TorboxColors.Primary)
+                            .clickable { onShowAddChange(true) }
+                            .padding(horizontal = 16.dp, vertical = 11.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                Icons.Filled.Add, contentDescription = null,
+                                tint = Color(0xFF032117),
+                                modifier = Modifier.padding(end = 6.dp)
+                            )
+                            Text(
+                                if (strings.downloads == "التحميلات") "إضافة تحميل"
+                                else "Add download",
+                                color = Color(0xFF032117),
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold
+                            )
                         }
-                        Chip(label, filter == entry, count) { filter = entry }
                     }
                 }
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(16.dp))
+                // Segmented pill tabs: active / queued / completed
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(50))
+                        .background(MaterialTheme.colorScheme.surface)
+                        .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(50))
+                        .padding(5.dp),
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    val tabs = listOf(
+                        DownloadTab.ACTIVE to
+                            "${if (strings.downloads == "التحميلات") "نشطة" else "Active"} ${state.items.count { it.isDownloading }}",
+                        DownloadTab.QUEUED to
+                            "${if (strings.downloads == "التحميلات") "في الانتظار" else "Queued"} ${state.queued.size}",
+                        DownloadTab.COMPLETED to
+                            "${if (strings.downloads == "التحميلات") "مكتملة" else "Completed"} ${state.items.count { it.isCompleted }}"
+                    )
+                    tabs.forEach { (entry, label) ->
+                        Box(
+                            Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(50))
+                                .background(
+                                    if (tab == entry) Color(0xFF0C3B2A)
+                                    else Color.Transparent
+                                )
+                                .clickable { tab = entry }
+                                .padding(vertical = 10.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                label,
+                                color = if (tab == entry) Color(0xFFA7D8C2)
+                                else MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = if (tab == entry) FontWeight.Bold
+                                else FontWeight.Normal
+                            )
+                        }
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(
                         listOf(
@@ -157,7 +217,7 @@ fun DownloadsScreen(
                 }
             }
 
-            if (state.queued.isNotEmpty()) {
+            if (tab == DownloadTab.QUEUED && state.queued.isNotEmpty()) {
                 item { SectionHeader(strings.queued) }
                 items(state.queued, key = { "q${it.id}" }) { queued ->
                     PremiumCard(Modifier.fillMaxWidth()) {
@@ -199,7 +259,15 @@ fun DownloadsScreen(
                 }
             }
 
-            if (filtered.isEmpty()) {
+            if (tab == DownloadTab.QUEUED && state.queued.isEmpty()) {
+                item {
+                    EmptyState(
+                        Icons.Filled.Queue,
+                        strings.queued,
+                        strings.addMagnetLink
+                    )
+                }
+            } else if (tab != DownloadTab.QUEUED && filtered.isEmpty()) {
                 item {
                     EmptyState(
                         Icons.Filled.Download,
@@ -209,7 +277,21 @@ fun DownloadsScreen(
                 }
             } else {
                 items(filtered.take(visibleCount), key = { it.key }) { item ->
-                    ItemCard(item, onClick = { onOpenItem(item) })
+                    PremiumCard(Modifier.fillMaxWidth()) {
+                        Box(Modifier.padding(horizontal = 14.dp, vertical = 8.dp)) {
+                            DownloadRow(item, onClick = { onOpenItem(item) }) {
+                                IconButton(
+                                    onClick = { viewModel.control(item, "delete") }
+                                ) {
+                                    Icon(
+                                        Icons.Filled.Delete,
+                                        contentDescription = "Delete",
+                                        tint = TorboxColors.Danger
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
                 if (filtered.size > visibleCount) {
                     item {

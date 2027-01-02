@@ -13,8 +13,8 @@ android {
         applicationId = "com.torbox.manager.preview"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.9.0-preview"
+        versionCode = 2
+        versionName = "1.9.1-preview"
         vectorDrawables { useSupportLibrary = true }
     }
 
