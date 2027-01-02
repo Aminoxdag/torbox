@@ -2,7 +2,7 @@ name: Build Torbox Manager APK
 
 on:
   push:
-    branches: [main, android-app]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -26,38 +26,29 @@ jobs:
           java-version: "17"
           cache: gradle
 
-      - name: Build debug APK
+      - name: Run unit tests and build APK
         run: |
           chmod +x ./gradlew
-          ./gradlew --no-daemon :app:assembleDebug
+          ./gradlew --no-daemon :app:testDebugUnitTest :app:assembleDebug
 
       - name: Prepare APK
         run: |
           mkdir -p dist
-          cp app/build/outputs/apk/debug/app-debug.apk dist/TorboxManager-1.8.3.apk
+          cp app/build/outputs/apk/debug/app-debug.apk dist/TorboxManager-2.1.0.apk
           ls -lh dist/
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: TorboxManager-debug-apk
-          path: dist/TorboxManager-1.8.3.apk
+          name: TorboxManager-2.1.0
+          path: dist/TorboxManager-2.1.0.apk
           if-no-files-found: error
 
-      - name: Publish GitHub Release
+      - name: Publish release
         if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.8.3-build.${{ github.run_number }}
-          name: Torbox Manager 1.8.3 (build ${{ github.run_number }})
-          body: |
-            Native Android app for managing a TorBox account.
-
-            - Kotlin + Jetpack Compose + Material 3
-            - Real TorBox API integration (api.torbox.app)
-            - API key encrypted with Android Keystore on device
-            - Debug-signed APK, installable directly on Android 8.0+
-
-            Download `TorboxManager-1.8.3.apk` below and install it, then paste your TorBox API key from torbox.app → Settings.
-          files: dist/TorboxManager-1.8.3.apk
-          fail_on_unmatched_files: true
+          tag_name: v2.1.0-build.${{ github.run_number }}
+          name: Torbox Manager 2.1.0 (build ${{ github.run_number }})
+          prerelease: false
+          files: dist/TorboxManager-2.1.0.apk

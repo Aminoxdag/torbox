@@ -20,7 +20,7 @@ import javax.crypto.spec.GCMParameterSpec
 
 private val Context.dataStore by preferencesDataStore(name = "torbox_manager_prefs")
 
-enum class ThemeMode { DARK, AMOLED, LIGHT }
+enum class ThemeMode { DARK, AMOLED, LIGHT, LIQUID_GLASS, ULTRA_AMOLED }
 
 enum class PlayerMode { ASK, INTERNAL, EXTERNAL }
 

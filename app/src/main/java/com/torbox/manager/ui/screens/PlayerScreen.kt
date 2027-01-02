@@ -32,6 +32,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -40,6 +43,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.AspectRatio
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ContentCut
 import androidx.compose.material.icons.filled.FastForward
 import androidx.compose.material.icons.filled.FastRewind
 import androidx.compose.material.icons.filled.Lock
@@ -51,7 +56,14 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.RepeatOne
 import androidx.compose.material.icons.filled.ScreenRotation
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -91,11 +103,13 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.media3.common.MediaItem
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
+import com.torbox.manager.data.ClipExporter
 import com.torbox.manager.ui.AppLanguage
 import com.torbox.manager.ui.GhostButton
 import com.torbox.manager.ui.LocalAppLanguage
@@ -107,7 +121,7 @@ import kotlinx.coroutines.delay
  * player: title bar disappears, double-tap seeks ±10s, PiP, aspect-ratio
  * modes, portrait/landscape toggle, lock, and a ⋮ menu (speed, repeat).
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, UnstableApi::class)
 @Composable
 fun PlayerScreen(
     streamUrl: String,
@@ -143,6 +157,14 @@ fun PlayerScreen(
     var scrubStartMs by remember { mutableLongStateOf(0L) }
     var scrubTotalX by remember { mutableFloatStateOf(0f) }
     var scrubTargetMs by remember { mutableStateOf<Long?>(null) }
+    var clipSheetOpen by remember { mutableStateOf(false) }
+    var clipStartText by remember { mutableStateOf("") }
+    var clipEndText by remember { mutableStateOf("") }
+    var clipError by remember { mutableStateOf<String?>(null) }
+    var exportingClip by remember { mutableStateOf(false) }
+    var exportProgress by remember { mutableIntStateOf(0) }
+    var exportResultMessage by remember { mutableStateOf<String?>(null) }
+    val clipExporter = remember { ClipExporter(context) }
 
     fun poke() {
         lastInteraction = System.currentTimeMillis()
@@ -210,6 +232,10 @@ fun PlayerScreen(
         }
     }
 
+    DisposableEffect(clipExporter) {
+        onDispose { clipExporter.cancel() }
+    }
+
     LaunchedEffect(player) {
         while (true) {
             if (!scrubbing) positionMs = player.currentPosition.coerceAtLeast(0)
@@ -219,8 +245,8 @@ fun PlayerScreen(
         }
     }
 
-    LaunchedEffect(lastInteraction, controlsVisible, playing, locked, menuOpen) {
-        if (controlsVisible && playing && !locked && !menuOpen) {
+    LaunchedEffect(lastInteraction, controlsVisible, playing, locked, menuOpen, clipSheetOpen, exportingClip) {
+        if (controlsVisible && playing && !locked && !menuOpen && !clipSheetOpen && !exportingClip) {
             delay(3_000)
             if (System.currentTimeMillis() - lastInteraction >= 2_900) {
                 controlsVisible = false
@@ -264,7 +290,14 @@ fun PlayerScreen(
             else ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
     }
 
-    BackHandler { onBack() }
+    BackHandler {
+        when {
+            clipSheetOpen -> clipSheetOpen = false
+            exportingClip -> Unit // use the dialog's cancel button
+            exportResultMessage != null -> exportResultMessage = null
+            else -> onBack()
+        }
+    }
 
     fun seekBy(deltaMs: Long) {
         val target = (player.currentPosition + deltaMs).coerceIn(0, durationMs.coerceAtLeast(0))
@@ -624,6 +657,28 @@ fun PlayerScreen(
                             Row {
                                 IconButton(onClick = {
                                     poke()
+                                    player.pause()
+                                    val start = player.currentPosition.coerceAtLeast(0)
+                                    val dur = if (durationMs > 0) durationMs
+                                        else player.duration.coerceAtLeast(0)
+                                    if (dur > 0) durationMs = dur
+                                    clipStartText = formatClipTime(start)
+                                    clipEndText = formatClipTime(
+                                        if (dur > 0) minOf(start + 10_000, dur)
+                                        else start + 10_000
+                                    )
+                                    clipError = null
+                                    clipSheetOpen = true
+                                }) {
+                                    Icon(
+                                        Icons.Filled.ContentCut,
+                                        contentDescription =
+                                            if (arabic) "إنشاء مقطع" else "Create clip",
+                                        tint = Color.White
+                                    )
+                                }
+                                IconButton(onClick = {
+                                    poke()
                                     runCatching {
                                         val activity = context as Activity
                                         val params = PictureInPictureParams.Builder()
@@ -821,6 +876,266 @@ fun PlayerScreen(
             }
         }
 
+        if (clipSheetOpen) {
+            val parsedStart = parseClipTime(clipStartText)
+            val parsedEnd = parseClipTime(clipEndText)
+            ModalBottomSheet(
+                onDismissRequest = { clipSheetOpen = false },
+                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+                containerColor = Color(0xFF0C1A12),
+                shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+            ) {
+                Column(Modifier.padding(horizontal = 24.dp, vertical = 8.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            Icons.Filled.ContentCut,
+                            contentDescription = null,
+                            tint = TorboxColors.Primary
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Text(
+                            if (arabic) "إنشاء مقطع" else "Create clip",
+                            color = Color.White,
+                            style = MaterialTheme.typography.titleLarge,
+                            modifier = Modifier.weight(1f)
+                        )
+                        IconButton(onClick = { clipSheetOpen = false }) {
+                            Icon(
+                                Icons.Filled.Close,
+                                contentDescription = if (arabic) "إغلاق" else "Close",
+                                tint = Color.White
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(16.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        OutlinedTextField(
+                            value = clipStartText,
+                            onValueChange = { clipStartText = it; clipError = null },
+                            label = { Text(if (arabic) "البداية" else "Start") },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
+                            colors = clipFieldColors(),
+                            modifier = Modifier.weight(1f)
+                        )
+                        OutlinedTextField(
+                            value = clipEndText,
+                            onValueChange = { clipEndText = it; clipError = null },
+                            label = { Text(if (arabic) "النهاية" else "End") },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
+                            colors = clipFieldColors(),
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        "mm:ss.mmm",
+                        color = Color.White.copy(alpha = 0.45f),
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        (if (arabic) "المدة: " else "Duration: ") +
+                            if (parsedStart != null && parsedEnd != null && parsedEnd > parsedStart)
+                                formatClipTime(parsedEnd - parsedStart) else "—",
+                        color = Color.White,
+                        style = MaterialTheme.typography.bodyLarge
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            Icons.Filled.AspectRatio,
+                            contentDescription = null,
+                            tint = TorboxColors.Primary,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            if (arabic) "الاقتصاص: الإطار الكامل" else "Crop: Full frame",
+                            color = Color.White.copy(alpha = 0.8f),
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    }
+                    Spacer(Modifier.height(14.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        GhostButton(
+                            if (arabic) "الذهاب للبداية" else "Go to start",
+                            onClick = {
+                                parsedStart?.let {
+                                    player.pause()
+                                    player.seekTo(it)
+                                    positionMs = it
+                                }
+                            },
+                            modifier = Modifier.weight(1f)
+                        )
+                        GhostButton(
+                            if (arabic) "الذهاب للنهاية" else "Go to end",
+                            onClick = {
+                                parsedEnd?.let {
+                                    player.pause()
+                                    player.seekTo(it)
+                                    positionMs = it
+                                }
+                            },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    clipError?.let { message ->
+                        Spacer(Modifier.height(12.dp))
+                        Text(
+                            message,
+                            color = TorboxColors.Danger,
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    }
+                    Spacer(Modifier.height(20.dp))
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        TextButton(
+                            onClick = { clipSheetOpen = false },
+                            modifier = Modifier.weight(1f).heightIn(min = 50.dp)
+                        ) {
+                            Text(
+                                if (arabic) "إلغاء" else "Cancel",
+                                color = Color.White
+                            )
+                        }
+                        Button(
+                            onClick = {
+                                val start = parsedStart
+                                val end = parsedEnd
+                                clipError = when {
+                                    start == null || end == null ->
+                                        if (arabic)
+                                            "صيغة الوقت غير صحيحة. استخدم mm:ss.mmm"
+                                        else
+                                            "Invalid time format. Use mm:ss.mmm"
+                                    durationMs <= 0 ->
+                                        if (arabic)
+                                            "مدة الفيديو غير معروفة بعد، انتظر قليلًا"
+                                        else
+                                            "Video duration not known yet, please wait"
+                                    start < 0 || end > durationMs ->
+                                        if (arabic)
+                                            "الوقت خارج مدة الفيديو (${formatClipTime(durationMs)})"
+                                        else
+                                            "Time is outside the video duration (${formatClipTime(durationMs)})"
+                                    end <= start ->
+                                        if (arabic)
+                                            "يجب أن تكون النهاية بعد البداية"
+                                        else
+                                            "End must be after start"
+                                    end - start > 300_000 ->
+                                        if (arabic)
+                                            "أقصى مدة للمقطع 5 دقائق"
+                                        else
+                                            "Maximum clip length is 5 minutes"
+                                    else -> null
+                                }
+                                if (clipError == null && start != null && end != null) {
+                                    clipSheetOpen = false
+                                    exportingClip = true
+                                    exportProgress = 0
+                                    clipExporter.export(
+                                        url = streamUrl,
+                                        title = title.ifBlank { fileName },
+                                        startMs = start,
+                                        endMs = end,
+                                        onProgress = { exportProgress = it },
+                                        onSuccess = { destination ->
+                                            exportingClip = false
+                                            exportResultMessage =
+                                                if (arabic)
+                                                    "تم حفظ المقطع في $destination"
+                                                else
+                                                    "Clip saved to $destination"
+                                        },
+                                        onError = { message ->
+                                            exportingClip = false
+                                            exportResultMessage =
+                                                (if (arabic)
+                                                    "فشل حفظ المقطع: "
+                                                else
+                                                    "Failed to save clip: ") + message
+                                        }
+                                    )
+                                }
+                            },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = TorboxColors.Primary,
+                                contentColor = Color(0xFF042012)
+                            ),
+                            shape = RoundedCornerShape(50),
+                            modifier = Modifier.weight(1f).heightIn(min = 50.dp)
+                        ) {
+                            Text(if (arabic) "حفظ المقطع" else "Save clip")
+                        }
+                    }
+                    Spacer(Modifier.height(28.dp))
+                }
+            }
+        }
+
+        if (exportingClip) {
+            AlertDialog(
+                onDismissRequest = {},
+                containerColor = Color(0xFF0C1A12),
+                title = {
+                    Text(
+                        if (arabic) "جارٍ حفظ المقطع…" else "Saving clip…",
+                        color = Color.White
+                    )
+                },
+                text = {
+                    Column {
+                        LinearProgressIndicator(
+                            progress = { exportProgress / 100f },
+                            color = TorboxColors.Primary,
+                            trackColor = Color.White.copy(alpha = 0.15f),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        Text(
+                            "$exportProgress%",
+                            color = Color.White.copy(alpha = 0.8f)
+                        )
+                    }
+                },
+                confirmButton = {},
+                dismissButton = {
+                    TextButton(onClick = {
+                        clipExporter.cancel()
+                        exportingClip = false
+                        exportResultMessage =
+                            if (arabic) "تم إلغاء حفظ المقطع" else "Clip export cancelled"
+                    }) {
+                        Text(if (arabic) "إلغاء" else "Cancel", color = Color.White)
+                    }
+                }
+            )
+        }
+
+        exportResultMessage?.let { message ->
+            AlertDialog(
+                onDismissRequest = { exportResultMessage = null },
+                containerColor = Color(0xFF0C1A12),
+                text = { Text(message, color = Color.White) },
+                confirmButton = {
+                    TextButton(onClick = { exportResultMessage = null }) {
+                        Text(
+                            if (arabic) "حسنًا" else "OK",
+                            color = TorboxColors.Primary
+                        )
+                    }
+                }
+            )
+        }
+
         error?.let { message ->
             Column(
                 Modifier
@@ -879,4 +1194,64 @@ private fun formatTime(ms: Long): String {
     val seconds = totalSeconds % 60
     return if (hours > 0) "%d:%02d:%02d".format(hours, minutes, seconds)
     else "%02d:%02d".format(minutes, seconds)
+}
+
+@Composable
+private fun clipFieldColors() = OutlinedTextFieldDefaults.colors(
+    focusedTextColor = Color.White,
+    unfocusedTextColor = Color.White,
+    focusedBorderColor = TorboxColors.Primary,
+    unfocusedBorderColor = Color.White.copy(alpha = 0.35f),
+    focusedLabelColor = TorboxColors.Primary,
+    unfocusedLabelColor = Color.White.copy(alpha = 0.6f),
+    cursorColor = TorboxColors.Primary
+)
+
+/** Formats as mm:ss.mmm (h:mm:ss.mmm past one hour). */
+private fun formatClipTime(ms: Long): String {
+    val safe = ms.coerceAtLeast(0)
+    val millis = safe % 1000
+    val totalSeconds = safe / 1000
+    val hours = totalSeconds / 3600
+    val minutes = (totalSeconds % 3600) / 60
+    val seconds = totalSeconds % 60
+    return if (hours > 0)
+        "%d:%02d:%02d.%03d".format(hours, minutes, seconds, millis)
+    else
+        "%02d:%02d.%03d".format(minutes, seconds, millis)
+}
+
+/**
+ * Parses mm:ss.mmm (also h:mm:ss.mmm, mm:ss, or plain seconds like 83.5).
+ * Returns null on any malformed or out-of-range component.
+ */
+private fun parseClipTime(text: String): Long? {
+    val trimmed = text.trim()
+    if (trimmed.isEmpty()) return null
+    val parts = trimmed.split(":")
+    if (parts.size > 3) return null
+    val secondsPart = parts.last()
+    val secPieces = secondsPart.split(".")
+    if (secPieces.size > 2) return null
+    val seconds = secPieces[0].toLongOrNull() ?: return null
+    if (seconds < 0 || (parts.size > 1 && seconds > 59)) return null
+    val millis = if (secPieces.size == 2) {
+        val frac = secPieces[1]
+        if (frac.isEmpty() || frac.length > 3 || !frac.all { it.isDigit() }) return null
+        frac.padEnd(3, '0').toLong()
+    } else 0L
+    var totalSeconds = seconds
+    if (parts.size >= 2) {
+        val minutes = parts[parts.size - 2].toLongOrNull() ?: return null
+        if (minutes < 0 || (parts.size == 3 && minutes > 59)) return null
+        totalSeconds += minutes * 60
+    }
+    if (parts.size == 3) {
+        val hours = parts[0].toLongOrNull() ?: return null
+        if (hours < 0) return null
+        totalSeconds += hours * 3600
+    }
+    // Reject signs / stray characters that toLongOrNull would accept ("-5", "+5").
+    if (!trimmed.all { it.isDigit() || it == ':' || it == '.' }) return null
+    return totalSeconds * 1000 + millis
 }

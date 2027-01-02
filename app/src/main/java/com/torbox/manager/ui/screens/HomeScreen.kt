@@ -18,15 +18,16 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AddLink
-import androidx.compose.material.icons.filled.CloudDownload
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CloudDone
+import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Inbox
-import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -41,14 +42,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.torbox.manager.data.api.DownloadItem
 import com.torbox.manager.ui.AnimatedProgress
 import com.torbox.manager.ui.AppViewModel
+import com.torbox.manager.ui.DownloadRow
 import com.torbox.manager.ui.EmptyState
-import com.torbox.manager.ui.ItemCard
 import com.torbox.manager.ui.LocalStrings
+import com.torbox.manager.ui.PosterCard
 import com.torbox.manager.ui.PremiumCard
 import com.torbox.manager.ui.SectionHeader
 import com.torbox.manager.ui.StatCard
@@ -59,6 +63,12 @@ import com.torbox.manager.util.formatBytes
 import com.torbox.manager.util.formatDate
 import com.torbox.manager.util.relativeTime
 
+/**
+ * Main-app home layout: title header, green account hero card, six stat
+ * cards, quick actions (Cue's options: add / library / active downloads),
+ * downloading now, recently added posters. Person -> Account page,
+ * gear -> Settings.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
@@ -67,7 +77,9 @@ fun HomeScreen(
     onOpenItem: (DownloadItem) -> Unit,
     onAdd: () -> Unit,
     onOpenLibrary: () -> Unit,
-    onOpenDownloads: () -> Unit
+    onOpenDownloads: () -> Unit,
+    onOpenSettings: () -> Unit = {},
+    onOpenAccount: () -> Unit = {}
 ) {
     val strings = LocalStrings.current
     val user = state.user
@@ -77,6 +89,7 @@ fun HomeScreen(
     val libraryBytes = items.sumOf { it.size }
     val airlockedBytes = items.filter { it.airlocked }.sumOf { it.size }
     val airlockLimit = state.stats?.general?.airlockStorageLimit ?: 0L
+    val isArabic = strings.home == "الرئيسية"
 
     PullToRefreshBox(
         isRefreshing = state.refreshing,
@@ -84,48 +97,68 @@ fun HomeScreen(
         modifier = Modifier.fillMaxSize()
     ) {
         LazyColumn(
-            Modifier.fillMaxSize().padding(horizontal = 20.dp),
+            modifier = Modifier.fillMaxSize().padding(horizontal = 18.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item {
-                Spacer(Modifier.height(18.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Spacer(Modifier.height(14.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     Column(Modifier.weight(1f)) {
                         Text(
                             "Torbox Manager",
                             style = MaterialTheme.typography.headlineMedium,
-                            fontWeight = FontWeight.Black
+                            fontWeight = FontWeight.Black,
+                            maxLines = 1
                         )
                         Text(
-                            if (state.offlineSnapshot) strings.offlineSnapshot else strings.subtitleHome,
+                            strings.subtitleHome,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            style = MaterialTheme.typography.bodyMedium
+                            style = MaterialTheme.typography.bodySmall,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
-                    IconButton(
-                        onClick = { viewModel.refreshAll() },
-                        modifier = Modifier.clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.surfaceVariant)
-                    ) {
-                        Icon(Icons.Filled.Refresh, contentDescription = "Refresh")
-                    }
+                    HomeIconButton(
+                        Icons.Filled.Person,
+                        if (isArabic) "الحساب" else "Account",
+                        onOpenAccount
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    HomeIconButton(
+                        Icons.Filled.Settings,
+                        if (isArabic) "الإعدادات" else "Settings",
+                        onOpenSettings
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    HomeIconButton(
+                        Icons.Filled.Refresh,
+                        if (isArabic) "تحديث" else "Refresh"
+                    ) { viewModel.refreshAll() }
                 }
-                Spacer(Modifier.height(18.dp))
+            }
 
-                // Account hero card
+            // Account hero (main app style), deep emerald gradient.
+            item {
                 Box(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp))
+                    Modifier.fillMaxWidth()
+                        .clip(RoundedCornerShape(24.dp))
                         .background(
                             Brush.linearGradient(
-                                listOf(Color(0xFF0B3D2A), TorboxColors.Secondary, Color(0xFF0A2A1D))
+                                listOf(
+                                    Color(0xFF0B3D2A),
+                                    Color(0xFF0E5C40),
+                                    Color(0xFF07271B)
+                                )
                             )
                         )
-                        .padding(22.dp)
                 ) {
-                    Column {
+                    Column(Modifier.padding(20.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Box(
-                                Modifier.size(46.dp).clip(CircleShape)
+                                Modifier.size(52.dp).clip(CircleShape)
                                     .background(Color.White.copy(alpha = 0.16f)),
                                 contentAlignment = Alignment.Center
                             ) {
@@ -142,7 +175,8 @@ fun HomeScreen(
                                     user?.email ?: "TorBox account",
                                     color = Color.White,
                                     style = MaterialTheme.typography.titleMedium,
-                                    maxLines = 1
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
                                     "${user?.planName ?: "—"} plan" +
@@ -150,16 +184,25 @@ fun HomeScreen(
                                     color = Color.White.copy(alpha = 0.75f),
                                     style = MaterialTheme.typography.bodySmall
                                 )
+                                if (state.offlineSnapshot) {
+                                    Text(
+                                        strings.offlineSnapshot,
+                                        color = TorboxColors.Warning,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        maxLines = 1
+                                    )
+                                }
                             }
                             Box(
                                 Modifier.clip(RoundedCornerShape(50))
-                                    .background(TorboxColors.Primary)
+                                    .background(Color(0xFF1B9E73))
                                     .padding(horizontal = 12.dp, vertical = 6.dp)
                             ) {
                                 Text(
                                     user?.planName?.uppercase() ?: "—",
                                     color = Color(0xFF032117),
-                                    style = MaterialTheme.typography.labelSmall
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold
                                 )
                             }
                         }
@@ -177,7 +220,7 @@ fun HomeScreen(
                             if (days in 0..3650) {
                                 Spacer(Modifier.height(10.dp))
                                 Text(
-                                    if (days == 0L) "Premium expires today"
+                                    if (isArabic) "متبقٍ $days يوم من البريميوم"
                                     else "$days days of premium remaining",
                                     color = Color.White.copy(alpha = 0.8f),
                                     style = MaterialTheme.typography.bodySmall
@@ -201,13 +244,15 @@ fun HomeScreen(
                             }
                             Spacer(Modifier.height(7.dp))
                             AnimatedProgress(
-                                (airlockedBytes.toFloat() / airlockLimit.toFloat()).coerceIn(0f, 1f)
+                                (airlockedBytes.toFloat() / airlockLimit.toFloat())
+                                    .coerceIn(0f, 1f)
                             )
                         }
                     }
                 }
             }
 
+            // Six stat cards, main-app grid.
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     StatCard(
@@ -252,61 +297,81 @@ fun HomeScreen(
                 }
             }
 
+            // Quick actions: Cue's options.
             item {
                 SectionHeader(strings.quickActions)
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    QuickAction(strings.add, Icons.Filled.Add, onAdd, Modifier.weight(1f), accent = true)
+                    QuickAction(strings.library, Icons.Filled.Inbox, onOpenLibrary, Modifier.weight(1f))
                     QuickAction(
-                        strings.addMagnetLink, Icons.Filled.AddLink, Modifier.weight(1f)
-                    ) { onAdd() }
-                    QuickAction(
-                        strings.myLibrary, Icons.Filled.Link, Modifier.weight(1f)
-                    ) { onOpenLibrary() }
+                        strings.activeDownloads, Icons.Filled.Download,
+                        onOpenDownloads, Modifier.weight(1f)
+                    )
                 }
             }
 
             if (active.isNotEmpty()) {
-                item { SectionHeader(strings.downloadingNow, strings.seeAll) { onOpenDownloads() } }
-                items(active.take(5), key = { it.key }) { item ->
-                    ItemCard(item, onClick = { onOpenItem(item) })
+                item {
+                    SectionHeader(
+                        "${strings.downloadingNow} · ${active.size}",
+                        strings.seeAll
+                    ) { onOpenDownloads() }
+                    PremiumCard(Modifier.fillMaxWidth()) {
+                        Column(
+                            Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            active.take(4).forEach { item ->
+                                DownloadRow(item, onClick = { onOpenItem(item) })
+                            }
+                        }
+                    }
                 }
             }
 
             item { SectionHeader(strings.recentlyAdded, strings.library) { onOpenLibrary() } }
             if (items.isEmpty()) {
-                item {
-                    EmptyState(
-                        Icons.Filled.Inbox,
-                        strings.noItems,
-                        strings.addMagnetLink
-                    )
-                }
+                item { EmptyState(Icons.Filled.Inbox, strings.noItems, strings.addMagnetLink) }
             } else {
-                items(items.take(8), key = { it.key }) { item ->
-                    ItemCard(item, onClick = { onOpenItem(item) })
+                items(items.take(9).chunked(3)) { rowItems ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        rowItems.forEach { item ->
+                            PosterCard(
+                                item,
+                                onClick = { onOpenItem(item) },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                        repeat(3 - rowItems.size) { Spacer(Modifier.weight(1f)) }
+                    }
                 }
             }
 
             if (state.notifications.isNotEmpty()) {
                 item {
-                    SectionHeader(strings.recentActivity, strings.clear) { viewModel.clearNotifications() }
+                    SectionHeader(strings.recentActivity, strings.clear) {
+                        viewModel.clearNotifications()
+                    }
                 }
                 items(state.notifications.take(6), key = { it.id }) { notification ->
                     PremiumCard(Modifier.fillMaxWidth()) {
                         Row(
-                            Modifier.padding(16.dp),
+                            Modifier.padding(14.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Box(
-                                Modifier.size(40.dp).clip(RoundedCornerShape(12.dp))
+                                Modifier.size(38.dp).clip(RoundedCornerShape(11.dp))
                                     .background(TorboxColors.Primary.copy(alpha = 0.13f)),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
-                                    Icons.Filled.Notifications, contentDescription = null,
-                                    tint = TorboxColors.Primary, modifier = Modifier.size(20.dp)
+                                    Icons.Filled.Notifications,
+                                    contentDescription = null,
+                                    tint = TorboxColors.Primary,
+                                    modifier = Modifier.size(19.dp)
                                 )
                             }
-                            Spacer(Modifier.width(13.dp))
+                            Spacer(Modifier.width(11.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(
                                     notification.title ?: "TorBox",
@@ -323,13 +388,13 @@ fun HomeScreen(
                             Text(
                                 relativeTime(notification.createdAt),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                style = MaterialTheme.typography.bodySmall
+                                style = MaterialTheme.typography.labelSmall
                             )
                         }
                     }
                 }
             }
-            item { Spacer(Modifier.height(110.dp)) }
+            item { Spacer(Modifier.height(120.dp)) }
         }
     }
 }
@@ -349,20 +414,59 @@ private fun HeroStat(label: String, value: String, modifier: Modifier = Modifier
 }
 
 @Composable
+private fun HomeIconButton(
+    icon: ImageVector,
+    contentDescription: String,
+    onClick: () -> Unit = {}
+) {
+    IconButton(
+        onClick = onClick,
+        modifier = Modifier.size(48.dp).clip(CircleShape)
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+    ) {
+        Icon(
+            icon,
+            contentDescription = contentDescription,
+            tint = MaterialTheme.colorScheme.onSurface
+        )
+    }
+}
+
+@Composable
 private fun QuickAction(
     label: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    icon: ImageVector,
+    onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    onClick: () -> Unit
+    accent: Boolean = false
 ) {
     PremiumCard(modifier.clickable { onClick() }) {
-        Row(
-            Modifier.padding(horizontal = 16.dp, vertical = 18.dp),
-            verticalAlignment = Alignment.CenterVertically
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Icon(icon, contentDescription = null, tint = TorboxColors.Primary, modifier = Modifier.size(22.dp))
-            Spacer(Modifier.width(10.dp))
-            Text(label, style = MaterialTheme.typography.labelLarge)
+            Box(
+                Modifier.size(48.dp).clip(CircleShape)
+                    .background(
+                        if (accent) TorboxColors.Primary.copy(alpha = 0.16f)
+                        else MaterialTheme.colorScheme.surfaceVariant
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    icon, contentDescription = null,
+                    tint = if (accent) TorboxColors.Primary
+                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(21.dp)
+                )
+            }
+            Spacer(Modifier.height(8.dp))
+            Text(
+                label,
+                style = MaterialTheme.typography.labelSmall,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
         }
     }
 }

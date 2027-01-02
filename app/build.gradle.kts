@@ -13,8 +13,8 @@ android {
         applicationId = "com.torbox.manager"
         minSdk = 26
         targetSdk = 35
-        versionCode = 18
-        versionName = "1.8.3"
+        versionCode = 19
+        versionName = "2.1.0"
         vectorDrawables { useSupportLibrary = true }
     }
 
@@ -31,10 +31,6 @@ android {
         }
     }
     buildTypes {
-        // The shipped APK is the debug-signed build, so it gets the same
-        // R8 shrinking/optimisation as release: unused Material icons and
-        // library code are stripped, which is the single biggest size and
-        // startup win available without a rewrite.
         debug {
             signingConfig = signingConfigs.getByName("stable")
             isMinifyEnabled = true
@@ -83,9 +79,13 @@ dependencies {
     implementation("com.squareup.retrofit2:retrofit:2.11.0")
     implementation("com.squareup.retrofit2:converter-gson:2.11.0")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    implementation("io.coil-kt:coil-compose:2.7.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
     implementation("androidx.media3:media3-exoplayer:1.5.1")
     implementation("androidx.media3:media3-exoplayer-hls:1.5.1")
     implementation("androidx.media3:media3-ui:1.5.1")
+    implementation("androidx.media3:media3-transformer:1.5.1")
+    implementation("androidx.media3:media3-effect:1.5.1")
+    testImplementation("junit:junit:4.13.2")
     debugImplementation("androidx.compose.ui:ui-tooling")
 }

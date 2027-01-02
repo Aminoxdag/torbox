@@ -2,6 +2,7 @@ package com.torbox.manager.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -35,12 +36,17 @@ import androidx.compose.ui.unit.dp
 import com.torbox.manager.data.api.DownloadItem
 import com.torbox.manager.ui.AppViewModel
 import com.torbox.manager.ui.EmptyState
-import com.torbox.manager.ui.ItemCard
 import com.torbox.manager.ui.LocalStrings
+import com.torbox.manager.ui.PosterCard
 import com.torbox.manager.ui.SectionHeader
 import com.torbox.manager.ui.UiState
 import com.torbox.manager.ui.theme.TorboxColors
 
+/**
+ * Same behavior as the main app: local library matches while typing,
+ * full TorBox account search on the keyboard search action, empty
+ * state before typing. Results use poster cards.
+ */
 @Composable
 fun SearchScreen(
     state: UiState,
@@ -109,44 +115,50 @@ fun SearchScreen(
             )
             results != null -> {
                 SectionHeader("${results.size} · TorBox")
-                if (results.isEmpty()) {
-                    EmptyState(
-                        Icons.Filled.SearchOff,
-                        strings.noResults,
-                        "“$query”"
-                    )
-                } else {
-                    LazyColumn(
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                        modifier = Modifier.fillMaxSize()
-                    ) {
-                        items(results, key = { it.key }) { item ->
-                            ItemCard(item, onClick = { onOpenItem(item) })
-                        }
-                        item { Spacer(Modifier.height(110.dp)) }
-                    }
+                PosterResults(results, onOpenItem) {
+                    EmptyState(Icons.Filled.SearchOff, strings.noResults, "“$query”")
                 }
             }
             else -> {
                 SectionHeader(strings.library)
-                if (localMatches.isEmpty()) {
+                PosterResults(localMatches, onOpenItem) {
                     EmptyState(
                         Icons.Filled.SearchOff,
                         strings.noResults,
                         strings.searchHint
                     )
-                } else {
-                    LazyColumn(
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                        modifier = Modifier.fillMaxSize()
-                    ) {
-                        items(localMatches, key = { it.key }) { item ->
-                            ItemCard(item, onClick = { onOpenItem(item) })
-                        }
-                        item { Spacer(Modifier.height(110.dp)) }
-                    }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun PosterResults(
+    list: List<DownloadItem>,
+    onOpenItem: (DownloadItem) -> Unit,
+    empty: @Composable () -> Unit
+) {
+    if (list.isEmpty()) {
+        empty()
+    } else {
+        LazyColumn(
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+            modifier = Modifier.fillMaxSize()
+        ) {
+            items(list.chunked(3)) { rowItems ->
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    rowItems.forEach { item ->
+                        PosterCard(
+                            item,
+                            onClick = { onOpenItem(item) },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    repeat(3 - rowItems.size) { Spacer(Modifier.weight(1f)) }
+                }
+            }
+            item { Spacer(Modifier.height(120.dp)) }
         }
     }
 }

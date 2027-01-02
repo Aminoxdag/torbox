@@ -31,8 +31,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.torbox.manager.data.UpdateChecker
 import com.torbox.manager.data.local.PlayerMode
 import com.torbox.manager.data.local.ThemeMode
 import com.torbox.manager.ui.AppLanguage
@@ -57,6 +59,10 @@ fun SettingsScreen(state: UiState, viewModel: AppViewModel) {
     val refreshSeconds by viewModel.refreshSeconds.collectAsState()
     val themeMode by viewModel.themeMode.collectAsState()
     val notificationsEnabled by viewModel.notificationsEnabled.collectAsState()
+    val updateInfo by viewModel.updateInfo.collectAsState()
+    val updateProgress by viewModel.updateProgress.collectAsState()
+    val checkingUpdate by viewModel.checkingUpdate.collectAsState()
+    val currentVersion = UpdateChecker.currentVersion(LocalContext.current)
     var confirmDisconnect by remember { mutableStateOf(false) }
     var confirmClearCache by remember { mutableStateOf(false) }
 
@@ -106,9 +112,13 @@ fun SettingsScreen(state: UiState, viewModel: AppViewModel) {
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         items(
                             listOf(
-                                ThemeMode.DARK to "Emerald",
+                                ThemeMode.DARK to if (arabic) "زمردي" else "Emerald",
                                 ThemeMode.AMOLED to "AMOLED",
-                                ThemeMode.LIGHT to "Light"
+                                ThemeMode.ULTRA_AMOLED to
+                                    if (arabic) "ألترا أموليد" else "Ultra AMOLED",
+                                ThemeMode.LIQUID_GLASS to
+                                    if (arabic) "زجاج سائل" else "Liquid Glass",
+                                ThemeMode.LIGHT to if (arabic) "فاتح" else "Light"
                             )
                         ) { (mode, label) ->
                             Chip(label, themeMode == mode) { viewModel.setThemeMode(mode) }
@@ -319,9 +329,6 @@ fun SettingsScreen(state: UiState, viewModel: AppViewModel) {
         }
         item { SectionHeader(if (arabic) "التحديثات" else "Updates") }
         item {
-            val updateInfo by viewModel.updateInfo.collectAsState()
-            val updateProgress by viewModel.updateProgress.collectAsState()
-            val checkingUpdate by viewModel.checkingUpdate.collectAsState()
             PremiumCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(20.dp)) {
                     Text(
@@ -334,23 +341,26 @@ fun SettingsScreen(state: UiState, viewModel: AppViewModel) {
                     )
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        if (arabic)
-                            "عند صدور نسخة جديدة يظهر شريط تحديث داخل التطبيق، تضغطه فينزّل ويُثبّت فوق نسختك دون فقدان مفتاحك أو بياناتك."
-                        else
-                            "When a new version is released, an update banner appears in the app; tap it to download and install over your version, keeping your key and data.",
+                        (if (arabic) "النسخة الحالية: " else "Current version: ") +
+                            currentVersion + " · " +
+                            (if (arabic)
+                                "عند صدور نسخة جديدة يظهر شريط تحديث داخل التطبيق، تضغطه فينزّل ويُثبّت فوق نسختك دون فقدان مفتاحك أو بياناتك."
+                            else
+                                "When a new version is released, an update banner appears in the app; tap it to download and install over your version, keeping your key and data."),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodyMedium
                     )
                     Spacer(Modifier.height(14.dp))
                     if (updateInfo != null) {
                         PrimaryButton(
-                            if (updateProgress != null)
+                            text = if (updateProgress != null)
                                 (if (arabic) "جارٍ التنزيل… " else "Downloading… ") +
                                     "${updateProgress}%"
                             else if (arabic) "تنزيل وتثبيت التحديث"
                             else "Download & install update",
                             onClick = { viewModel.downloadAndInstallUpdate() },
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier.fillMaxWidth(),
+                            enabled = updateProgress == null
                         )
                     } else {
                         GhostButton(
@@ -368,12 +378,13 @@ fun SettingsScreen(state: UiState, viewModel: AppViewModel) {
         item {
             PremiumCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(20.dp)) {
-                    Text("Torbox Manager 1.8.3", style = MaterialTheme.typography.titleMedium)
+                    Text("Torbox Manager $currentVersion", style = MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.height(6.dp))
                     Text(
                         "Native Android app (Kotlin + Jetpack Compose) using the official " +
                             "TorBox API at api.torbox.app. TorBox has no pause operation and no " +
-                            "poster/watchlist API, so favorites, categories and cover art are local. " +
+                            "poster/watchlist API; favorites and categories are local, and missing " +
+                            "poster images use a neutral icon rather than generated artwork. " +
                             "Download links from TorBox expire after a few hours.",
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodyMedium

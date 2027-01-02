@@ -4,7 +4,10 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -12,13 +15,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.CloudDone
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.PlayArrow
@@ -42,27 +45,33 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.torbox.manager.data.api.DownloadItem
-import com.torbox.manager.data.api.ItemType
+import com.torbox.manager.ui.AppLanguage
 import com.torbox.manager.ui.AppViewModel
 import com.torbox.manager.ui.Chip
+import com.torbox.manager.ui.DownloadRow
 import com.torbox.manager.ui.EmptyState
 import com.torbox.manager.ui.GhostButton
-import com.torbox.manager.ui.ItemCard
+import com.torbox.manager.ui.LocalAppLanguage
+import com.torbox.manager.ui.LocalStrings
 import com.torbox.manager.ui.PremiumCard
 import com.torbox.manager.ui.PrimaryButton
 import com.torbox.manager.ui.SectionHeader
-import com.torbox.manager.ui.LocalStrings
 import com.torbox.manager.ui.UiState
 import com.torbox.manager.ui.theme.TorboxColors
 import com.torbox.manager.util.relativeTime
 
-private enum class DownloadFilter { ALL, ACTIVE, COMPLETED, AIRLOCK, TORRENTS, WEB, USENET }
-
+/**
+ * Downloads shows only work in progress: items TorBox is downloading now
+ * and the queue waiting to start. Completed items live in the Library,
+ * so they are never listed here. Empty sections are hidden entirely.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DownloadsScreen(
@@ -73,19 +82,9 @@ fun DownloadsScreen(
     onOpenItem: (DownloadItem) -> Unit
 ) {
     val strings = LocalStrings.current
-    var filter by remember { mutableStateOf(DownloadFilter.ALL) }
-    var visibleCount by remember(filter) { mutableStateOf(48) }
-    val filtered = remember(state.items, filter) {
-        when (filter) {
-            DownloadFilter.ALL -> state.items
-            DownloadFilter.ACTIVE -> state.items.filter { it.isDownloading }
-            DownloadFilter.COMPLETED -> state.items.filter { it.isCompleted }
-            DownloadFilter.AIRLOCK -> state.items.filter { it.airlocked }
-            DownloadFilter.TORRENTS -> state.items.filter { it.type == ItemType.TORRENT }
-            DownloadFilter.WEB -> state.items.filter { it.type == ItemType.WEBDL }
-            DownloadFilter.USENET -> state.items.filter { it.type == ItemType.USENET }
-        }
-    }
+    val arabic = LocalAppLanguage.current == AppLanguage.ARABIC
+    val active = remember(state.items) { state.items.filter { it.isDownloading } }
+    val queued = state.queued
 
     PullToRefreshBox(
         isRefreshing = state.refreshing,
@@ -105,61 +104,77 @@ fun DownloadsScreen(
                             style = MaterialTheme.typography.headlineMedium,
                             fontWeight = FontWeight.Black
                         )
-                        Text(
-                            "${state.items.count { it.isDownloading }} ${strings.active} · ${state.items.count { it.isCompleted }} ${strings.completed} · ${state.items.count { it.airlocked }} ${strings.airlock}",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                    }
-                    PrimaryButton(
-                        text = strings.add,
-                        onClick = { onShowAddChange(true) },
-                        icon = Icons.Filled.Add
-                    )
-                }
-                Spacer(Modifier.height(14.dp))
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(
-                        listOf(
-                            DownloadFilter.ALL to strings.all,
-                            DownloadFilter.ACTIVE to strings.active,
-                            DownloadFilter.COMPLETED to strings.completed,
-                            DownloadFilter.AIRLOCK to strings.airlock
-                        )
-                    ) { (entry, label) ->
-                        val count = when (entry) {
-                            DownloadFilter.ALL -> state.items.size
-                            DownloadFilter.ACTIVE -> state.items.count { it.isDownloading }
-                            DownloadFilter.COMPLETED -> state.items.count { it.isCompleted }
-                            else -> state.items.count { it.airlocked }
+                        if (active.isNotEmpty() || queued.isNotEmpty()) {
+                            Text(
+                                listOfNotNull(
+                                    if (active.isNotEmpty())
+                                        "${active.size} ${if (arabic) "نشطة" else "active"}"
+                                    else null,
+                                    if (queued.isNotEmpty())
+                                        "${queued.size} ${if (arabic) "في الانتظار" else "queued"}"
+                                    else null
+                                ).joinToString(" · "),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.bodySmall
+                            )
                         }
-                        Chip(label, filter == entry, count) { filter = entry }
                     }
+                    AddDownloadPill(arabic) { onShowAddChange(true) }
                 }
-                Spacer(Modifier.height(8.dp))
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(
-                        listOf(
-                            DownloadFilter.TORRENTS to strings.torrents,
-                            DownloadFilter.WEB to strings.web,
-                            DownloadFilter.USENET to strings.usenet
+            }
+
+            if (active.isEmpty() && queued.isEmpty()) {
+                item {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        EmptyState(
+                            Icons.Filled.Download,
+                            if (arabic) "لا توجد تحميلات نشطة" else "No active downloads",
+                            if (arabic) "أضف Magnet أو رابطًا وسيظهر تقدمه هنا."
+                            else "Add a magnet or link and its progress will show here."
                         )
-                    ) { (entry, label) ->
-                        val count = state.items.count {
-                            when (entry) {
-                                DownloadFilter.TORRENTS -> it.type == ItemType.TORRENT
-                                DownloadFilter.WEB -> it.type == ItemType.WEBDL
-                                else -> it.type == ItemType.USENET
-                            }
-                        }
-                        Chip(label, filter == entry, count) { filter = entry }
+                        AddDownloadPill(arabic) { onShowAddChange(true) }
                     }
                 }
             }
 
-            if (state.queued.isNotEmpty()) {
-                item { SectionHeader(strings.queued) }
-                items(state.queued, key = { "q${it.id}" }) { queued ->
+            if (active.isNotEmpty()) {
+                item {
+                    SectionHeader(
+                        if (arabic) "نشطة الآن (${active.size})"
+                        else "Active now (${active.size})"
+                    )
+                }
+                items(active, key = { it.key }) { item ->
+                    PremiumCard(Modifier.fillMaxWidth()) {
+                        Box(Modifier.padding(horizontal = 14.dp, vertical = 8.dp)) {
+                            // DownloadRow shows progress, speed and ETA.
+                            // Delete is the only inline action: the TorBox
+                            // API has no pause, so none is faked here.
+                            DownloadRow(item, onClick = { onOpenItem(item) }) {
+                                IconButton(
+                                    onClick = { viewModel.control(item, "delete") }
+                                ) {
+                                    Icon(
+                                        Icons.Filled.Delete,
+                                        contentDescription =
+                                            if (arabic) "حذف" else "Delete",
+                                        tint = TorboxColors.Danger
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (queued.isNotEmpty()) {
+                item {
+                    SectionHeader(
+                        if (arabic) "في الانتظار (${queued.size})"
+                        else "Queued (${queued.size})"
+                    )
+                }
+                items(queued, key = { "q${it.id}" }) { entry ->
                     PremiumCard(Modifier.fillMaxWidth()) {
                         Row(
                             Modifier.padding(16.dp),
@@ -169,28 +184,43 @@ fun DownloadsScreen(
                                 Icons.Filled.Queue, contentDescription = null,
                                 tint = TorboxColors.Warning
                             )
-                            Spacer(Modifier.padding(horizontal = 6.dp))
+                            Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(
-                                    queued.name ?: "Queued ${queued.type ?: "download"}",
+                                    entry.name
+                                        ?: if (arabic) "تحميل في الانتظار"
+                                        else "Queued ${entry.type ?: "download"}",
                                     style = MaterialTheme.typography.titleMedium,
                                     maxLines = 2, overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
-                                    "${queued.type ?: ""} · ${relativeTime(queued.createdAt)}",
+                                    listOfNotNull(
+                                        entry.type?.takeIf { it.isNotBlank() },
+                                        relativeTime(entry.createdAt)
+                                            .takeIf { it.isNotBlank() && it != "—" }
+                                    ).joinToString(" · "),
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     style = MaterialTheme.typography.bodySmall
                                 )
                             }
-                            IconButton(onClick = { viewModel.controlQueued(queued.id, "start") }) {
+                            IconButton(
+                                onClick = { viewModel.controlQueued(entry.id, "start") }
+                            ) {
                                 Icon(
-                                    Icons.Filled.PlayArrow, contentDescription = "Start",
+                                    Icons.Filled.PlayArrow,
+                                    contentDescription =
+                                        if (arabic) "بدء" else "Start",
                                     tint = TorboxColors.Primary
                                 )
                             }
-                            IconButton(onClick = { viewModel.controlQueued(queued.id, "delete") }) {
+                            IconButton(
+                                onClick = { viewModel.controlQueued(entry.id, "delete") }
+                            ) {
                                 Icon(
-                                    Icons.Filled.Delete, contentDescription = "Delete queued",
+                                    Icons.Filled.Delete,
+                                    contentDescription =
+                                        if (arabic) "حذف من الانتظار"
+                                        else "Delete queued",
                                     tint = TorboxColors.Danger
                                 )
                             }
@@ -199,28 +229,6 @@ fun DownloadsScreen(
                 }
             }
 
-            if (filtered.isEmpty()) {
-                item {
-                    EmptyState(
-                        Icons.Filled.Download,
-                        strings.noDownloads,
-                        strings.addMagnetLink
-                    )
-                }
-            } else {
-                items(filtered.take(visibleCount), key = { it.key }) { item ->
-                    ItemCard(item, onClick = { onOpenItem(item) })
-                }
-                if (filtered.size > visibleCount) {
-                    item {
-                        com.torbox.manager.ui.GhostButton(
-                            "عرض المزيد (${filtered.size - visibleCount})",
-                            onClick = { visibleCount += 48 },
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
-                }
-            }
             item { Spacer(Modifier.height(110.dp)) }
         }
     }
@@ -230,6 +238,32 @@ fun DownloadsScreen(
             viewModel = viewModel,
             onDismiss = { onShowAddChange(false) }
         )
+    }
+}
+
+/** "+ إضافة تحميل" pill, used in the header and in the empty state. */
+@Composable
+private fun AddDownloadPill(arabic: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .clip(RoundedCornerShape(50))
+            .background(Color(0xFF124333))
+            .clickable { onClick() }
+            .padding(horizontal = 16.dp, vertical = 13.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                Icons.Filled.Add, contentDescription = null,
+                tint = Color(0xFFE6F4EC),
+                modifier = Modifier.padding(end = 6.dp)
+            )
+            Text(
+                if (arabic) "إضافة تحميل" else "Add download",
+                color = Color(0xFFE6F4EC),
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold
+            )
+        }
     }
 }
 

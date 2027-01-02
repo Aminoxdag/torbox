@@ -6,6 +6,14 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.BackHandler
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -15,13 +23,16 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Search
@@ -30,7 +41,6 @@ import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -66,6 +76,7 @@ import com.torbox.manager.ui.GradientBackground
 import com.torbox.manager.ui.LocalAppLanguage
 import com.torbox.manager.ui.LocalStrings
 import com.torbox.manager.ui.stringsFor
+import com.torbox.manager.ui.screens.AccountScreen
 import com.torbox.manager.ui.screens.AuthScreen
 import com.torbox.manager.ui.screens.DetailScreen
 import com.torbox.manager.ui.screens.DownloadsScreen
@@ -94,7 +105,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             val themeMode by viewModel.themeMode.collectAsState()
             val language by viewModel.language.collectAsState()
-            TorboxManagerTheme(themeMode) {
+            TorboxManagerTheme(themeMode, language) {
                 CompositionLocalProvider(
                     LocalStrings provides stringsFor(language),
                     LocalAppLanguage provides language,
@@ -154,7 +165,18 @@ private fun AppRoot(
     val snackbar = remember { SnackbarHostState() }
     var selectedItem by remember { mutableStateOf<DownloadItem?>(null) }
     var playing by remember { mutableStateOf<Triple<String, String, String>?>(null) }
+    val detailTransition = remember { MutableTransitionState(false) }
     var showAdd by remember { mutableStateOf(false) }
+
+    // Keep the selected item through the exit animation, then release it.
+    LaunchedEffect(detailTransition.currentState, detailTransition.targetState, detailTransition.isIdle) {
+        if (detailTransition.isIdle && !detailTransition.currentState && !detailTransition.targetState) {
+            selectedItem = null
+        }
+    }
+    LaunchedEffect(state.connected) {
+        if (!state.connected) detailTransition.targetState = false
+    }
 
     // Keep the detail screen in sync with refreshed data.
     LaunchedEffect(state.items) {
@@ -165,8 +187,12 @@ private fun AppRoot(
 
     LaunchedEffect(state.error) {
         state.error?.let {
-            if (state.connected) snackbar.showSnackbar(it)
-            viewModel.consumeError()
+            // While signed out, AuthScreen shows the error inline (incl.
+            // inside the sign-in sheet), so only consume it once connected.
+            if (state.connected) {
+                snackbar.showSnackbar(it)
+                viewModel.consumeError()
+            }
         }
     }
     LaunchedEffect(state.message) {
@@ -190,12 +216,6 @@ private fun AppRoot(
         ) { padding ->
             Box(Modifier.fillMaxSize().padding(padding)) {
                 when {
-                    playing != null -> PlayerScreen(
-                        streamUrl = playing!!.first,
-                        title = playing!!.second,
-                        fileName = playing!!.third,
-                        onBack = { playing = null }
-                    )
                     state.checkingSession -> Splash()
                     !state.connected -> AuthScreen(
                         connecting = state.connecting,
@@ -206,47 +226,111 @@ private fun AppRoot(
                             viewModel.serverSignUp(email, pw, key)
                         }
                     )
-                    selectedItem != null -> {
-                        BackHandler { selectedItem = null }
-                        DetailScreen(
-                            item = selectedItem!!,
+                    else -> {
+                        // Keep the current tab alive beneath the details sheet.
+                        MainTabs(
                             viewModel = viewModel,
-                            onBack = { selectedItem = null },
-                            onPlay = { url, title, fileName -> playing = Triple(url, title, fileName) }
+                            showAdd = showAdd,
+                            onShowAddChange = { showAdd = it },
+                            onOpenItem = {
+                                selectedItem = it
+                                detailTransition.targetState = true
+                            }
                         )
+                        AnimatedVisibility(
+                            visible = detailTransition.targetState,
+                            enter = fadeIn(tween(300)),
+                            exit = fadeOut(tween(240))
+                        ) {
+                            Box(
+                                Modifier.fillMaxSize()
+                                    .background(Color.Black.copy(alpha = 0.72f))
+                                    .clickable { detailTransition.targetState = false }
+                            )
+                        }
+                        BackHandler(enabled = detailTransition.targetState && playing == null) {
+                            detailTransition.targetState = false
+                        }
+                        AnimatedVisibility(
+                            visibleState = detailTransition,
+                            modifier = Modifier.align(Alignment.BottomCenter)
+                                .fillMaxWidth().fillMaxHeight(0.94f),
+                            enter = slideInVertically(
+                                animationSpec = tween(500, easing = FastOutSlowInEasing),
+                                initialOffsetY = { it }
+                            ) + fadeIn(tween(300)),
+                            exit = slideOutVertically(
+                                animationSpec = tween(300, easing = FastOutSlowInEasing),
+                                targetOffsetY = { it }
+                            ) + fadeOut(tween(240))
+                        ) {
+                            Box(
+                                Modifier.fillMaxSize()
+                                    .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+                                    .background(MaterialTheme.colorScheme.background)
+                                    .border(
+                                        1.dp,
+                                        MaterialTheme.colorScheme.outline.copy(alpha = 0.7f),
+                                        RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+                                    )
+                            ) {
+                                selectedItem?.let { item ->
+                                    DetailScreen(
+                                        item = item,
+                                        viewModel = viewModel,
+                                        onBack = { detailTransition.targetState = false },
+                                        onPlay = { url, title, fileName ->
+                                            playing = Triple(url, title, fileName)
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                        playing?.let { current ->
+                            PlayerScreen(
+                                streamUrl = current.first,
+                                title = current.second,
+                                fileName = current.third,
+                                onBack = { playing = null }
+                            )
+                        }
                     }
-                    else -> MainTabs(
-                        viewModel = viewModel,
-                        showAdd = showAdd,
-                        onShowAddChange = { showAdd = it },
-                        onOpenItem = { selectedItem = it }
-                    )
                 }
                 val updateInfo by viewModel.updateInfo.collectAsState()
                 val updateProgress by viewModel.updateProgress.collectAsState()
+                val language by viewModel.language.collectAsState()
+                val arabic = language == AppLanguage.ARABIC
                 updateInfo?.let { info ->
                     if (playing == null) {
-                        androidx.compose.foundation.layout.Row(
+                        Row(
                             Modifier
                                 .align(Alignment.BottomCenter)
                                 .padding(horizontal = 16.dp, vertical = 96.dp)
                                 .fillMaxWidth()
-                                .clip(androidx.compose.foundation.shape.RoundedCornerShape(20.dp))
+                                .clip(RoundedCornerShape(20.dp))
                                 .background(TorboxColors.Primary)
                                 .padding(horizontal = 16.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(Modifier.weight(1f)) {
                                 Text(
-                                    "تحديث متوفر ${info.version}",
+                                    if (arabic) "تحديث متوفر ${info.version}"
+                                    else "Update available ${info.version}",
                                     color = Color(0xFF032117),
                                     style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = androidx.compose.ui.text.font.FontWeight.Bold
+                                    fontWeight = FontWeight.Bold
                                 )
                                 Text(
-                                    if (updateProgress != null)
-                                        "جارٍ التنزيل… ${updateProgress}%"
-                                    else "اضغط تحديث وسيُثبّت فوق نسختك دون فقدان بياناتك",
+                                    when {
+                                        updateProgress != null && arabic ->
+                                            "جارٍ التنزيل… ${updateProgress}%"
+                                        updateProgress != null ->
+                                            "Downloading… ${updateProgress}%"
+                                        arabic ->
+                                            "اضغط تحديث وسيُثبّت فوق نسختك دون فقدان بياناتك"
+                                        else ->
+                                            "Tap update to install over your version, keeping your data"
+                                    },
                                     color = Color(0xFF032117).copy(alpha = 0.75f),
                                     style = MaterialTheme.typography.bodySmall
                                 )
@@ -256,9 +340,9 @@ private fun AppRoot(
                                 enabled = updateProgress == null
                             ) {
                                 Text(
-                                    "حدّث",
+                                    if (arabic) "حدّث" else "Update",
                                     color = Color(0xFF032117),
-                                    fontWeight = androidx.compose.ui.text.font.FontWeight.Black
+                                    fontWeight = FontWeight.Black
                                 )
                             }
                             androidx.compose.material3.IconButton(
@@ -266,7 +350,7 @@ private fun AppRoot(
                             ) {
                                 Icon(
                                     Icons.Filled.Close,
-                                    contentDescription = "Dismiss",
+                                    contentDescription = if (arabic) "إغلاق" else "Dismiss",
                                     tint = Color(0xFF032117)
                                 )
                             }
@@ -292,11 +376,11 @@ private fun Splash() {
     ) {
         Box(
             Modifier.size(88.dp).clip(RoundedCornerShape(26.dp))
-                .background(TorboxColors.Primary),
+                .background(Color(0xFF12382B)),
             contentAlignment = Alignment.Center
         ) {
             Text(
-                "T", color = Color(0xFF032117),
+                "T", color = Color(0xFFE6F4EC),
                 style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Black
             )
         }
@@ -319,6 +403,7 @@ private fun MainTabs(
     val backStack by navController.currentBackStackEntryAsState()
     val currentRoute = backStack?.destination?.route ?: Tab.HOME.route
     val strings = LocalStrings.current
+    var showAccount by remember { mutableStateOf(false) }
     fun tabLabel(tab: Tab): String = when (tab) {
         Tab.HOME -> strings.home
         Tab.LIBRARY -> strings.library
@@ -353,7 +438,9 @@ private fun MainTabs(
                         onShowAddChange(true)
                     },
                     onOpenLibrary = { go(Tab.LIBRARY) },
-                    onOpenDownloads = { go(Tab.DOWNLOADS) }
+                    onOpenDownloads = { go(Tab.DOWNLOADS) },
+                    onOpenSettings = { go(Tab.SETTINGS) },
+                    onOpenAccount = { showAccount = true }
                 )
             }
             composable(Tab.LIBRARY.route) { LibraryScreen(state, viewModel, onOpenItem) }
@@ -364,18 +451,18 @@ private fun MainTabs(
             composable(Tab.SETTINGS.route) { SettingsScreen(state, viewModel) }
         }
 
-        // Floating premium bottom navigation
+        // Floating, curved, semi-transparent pill nav; content scrolls behind it.
         Row(
             Modifier
                 .align(Alignment.BottomCenter)
                 .padding(horizontal = 16.dp, vertical = 14.dp)
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(28.dp))
-                .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.96f))
+                .clip(RoundedCornerShape(32.dp))
+                .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.80f))
                 .border(
                     1.dp,
-                    MaterialTheme.colorScheme.outline.copy(alpha = 0.6f),
-                    RoundedCornerShape(28.dp)
+                    MaterialTheme.colorScheme.outline.copy(alpha = 0.55f),
+                    RoundedCornerShape(32.dp)
                 )
                 .padding(horizontal = 8.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -384,32 +471,42 @@ private fun MainTabs(
             Tab.entries.forEach { tab ->
                 val selected = currentRoute == tab.route
                 Column(
-                    Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(
-                            if (selected) TorboxColors.Primary.copy(alpha = 0.16f)
-                            else Color.Transparent
-                        )
+                    Modifier.weight(1f)
                         .clickable { go(tab) }
-                        .padding(vertical = 7.dp),
+                        .heightIn(min = 48.dp)
+                        .padding(vertical = 3.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Box(contentAlignment = Alignment.TopEnd) {
+                    Box(
+                        modifier = Modifier
+                            .size(width = 48.dp, height = 28.dp)
+                            .clip(RoundedCornerShape(50))
+                            .background(if (selected) Color(0xFF123D2E) else Color.Transparent),
+                        contentAlignment = Alignment.Center
+                    ) {
                         Icon(
                             tab.icon,
                             contentDescription = tabLabel(tab),
                             tint = if (selected) TorboxColors.Primary
                             else MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(23.dp)
+                            modifier = Modifier.size(20.dp)
                         )
-                        if (tab == Tab.DOWNLOADS &&
-                            state.items.any { it.isDownloading }
-                        ) {
+                        val activeCount = state.items.count { it.isDownloading }
+                        if (tab == Tab.DOWNLOADS && activeCount > 0) {
                             Box(
-                                Modifier.size(8.dp).clip(CircleShape)
-                                    .background(TorboxColors.Primary)
-                            )
+                                Modifier.align(Alignment.TopEnd)
+                                    .clip(CircleShape)
+                                    .background(Color(0xFF124333))
+                                    .padding(horizontal = 4.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    activeCount.toString(),
+                                    color = Color(0xFFE6F4EC),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
                         }
                     }
                     Spacer(Modifier.height(3.dp))
@@ -417,10 +514,25 @@ private fun MainTabs(
                         tabLabel(tab),
                         color = if (selected) TorboxColors.Primary
                         else MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.labelSmall
+                        style = MaterialTheme.typography.labelSmall,
+                        maxLines = 1
                     )
                 }
             }
+        }
+ 
+        // Account page: full-screen overlay above the tabs.
+        if (showAccount) {
+            BackHandler { showAccount = false }
+            AccountScreen(
+                state = state,
+                viewModel = viewModel,
+                onBack = { showAccount = false },
+                onOpenSettings = {
+                    showAccount = false
+                    go(Tab.SETTINGS)
+                }
+            )
         }
     }
 }
