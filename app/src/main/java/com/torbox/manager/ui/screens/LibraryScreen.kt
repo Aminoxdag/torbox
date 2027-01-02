@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -156,6 +157,36 @@ fun LibraryScreen(
                 }
             }
             Spacer(Modifier.height(14.dp))
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(Color(0xFF07110E))
+                    .padding(horizontal = 14.dp, vertical = 11.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        Modifier.width(3.dp).height(20.dp)
+                            .clip(RoundedCornerShape(50))
+                            .background(TorboxColors.Primary)
+                    )
+                    Spacer(Modifier.width(10.dp))
+                    Text(
+                        if (strings.library == "المكتبة") "عرض ${filtered.size} عنصرًا"
+                        else "Showing ${filtered.size} items",
+                        color = Color(0xFFC5E8D9),
+                        style = MaterialTheme.typography.labelLarge,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Text(
+                        if (grid) "POSTERS" else "LIST",
+                        color = TorboxColors.Primary.copy(alpha = 0.85f),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+            Spacer(Modifier.height(12.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 LazyRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -222,9 +253,10 @@ fun LibraryScreen(
                 )
             } else if (grid) {
                 LazyVerticalGrid(
-                    columns = GridCells.Fixed(3),
+                    columns = GridCells.Adaptive(minSize = 96.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
+                    contentPadding = PaddingValues(bottom = 100.dp),
                     modifier = Modifier.fillMaxSize()
                 ) {
                     gridItems(filtered.take(visibleCount), key = { it.key }) { item ->
@@ -236,9 +268,9 @@ fun LibraryScreen(
                         )
                     }
                     if (filtered.size > visibleCount) {
-                        item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(3) }) {
+                        item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
                             com.torbox.manager.ui.GhostButton(
-                                "عرض المزيد (${filtered.size - visibleCount})",
+                                if (strings.library == "المكتبة") "عرض المزيد (${filtered.size - visibleCount})" else "Show more (${filtered.size - visibleCount})",
                                 onClick = { visibleCount += 48 },
                                 modifier = Modifier.fillMaxWidth()
                             )
@@ -267,7 +299,7 @@ fun LibraryScreen(
                     if (filtered.size > visibleCount) {
                         item {
                             com.torbox.manager.ui.GhostButton(
-                                "عرض المزيد (${filtered.size - visibleCount})",
+                                if (strings.library == "المكتبة") "عرض المزيد (${filtered.size - visibleCount})" else "Show more (${filtered.size - visibleCount})",
                                 onClick = { visibleCount += 48 },
                                 modifier = Modifier.fillMaxWidth()
                             )
@@ -357,4 +389,3 @@ fun LibraryScreen(
     }
 
 }
-

@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -30,7 +31,6 @@ import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -222,57 +222,6 @@ private fun AppRoot(
                         onOpenItem = { selectedItem = it }
                     )
                 }
-                val updateInfo by viewModel.updateInfo.collectAsState()
-                val updateProgress by viewModel.updateProgress.collectAsState()
-                updateInfo?.let { info ->
-                    if (playing == null) {
-                        androidx.compose.foundation.layout.Row(
-                            Modifier
-                                .align(Alignment.BottomCenter)
-                                .padding(horizontal = 16.dp, vertical = 96.dp)
-                                .fillMaxWidth()
-                                .clip(androidx.compose.foundation.shape.RoundedCornerShape(20.dp))
-                                .background(TorboxColors.Primary)
-                                .padding(horizontal = 16.dp, vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(Modifier.weight(1f)) {
-                                Text(
-                                    "تحديث متوفر ${info.version}",
-                                    color = Color(0xFF032117),
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = androidx.compose.ui.text.font.FontWeight.Bold
-                                )
-                                Text(
-                                    if (updateProgress != null)
-                                        "جارٍ التنزيل… ${updateProgress}%"
-                                    else "اضغط تحديث وسيُثبّت فوق نسختك دون فقدان بياناتك",
-                                    color = Color(0xFF032117).copy(alpha = 0.75f),
-                                    style = MaterialTheme.typography.bodySmall
-                                )
-                            }
-                            androidx.compose.material3.TextButton(
-                                onClick = { viewModel.downloadAndInstallUpdate() },
-                                enabled = updateProgress == null
-                            ) {
-                                Text(
-                                    "حدّث",
-                                    color = Color(0xFF032117),
-                                    fontWeight = androidx.compose.ui.text.font.FontWeight.Black
-                                )
-                            }
-                            androidx.compose.material3.IconButton(
-                                onClick = { viewModel.dismissUpdate() }
-                            ) {
-                                Icon(
-                                    Icons.Filled.Close,
-                                    contentDescription = "Dismiss",
-                                    tint = Color(0xFF032117)
-                                )
-                            }
-                        }
-                    }
-                }
                 if (state.loading && state.connected && selectedItem == null) {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         CircularProgressIndicator(color = TorboxColors.Primary)
@@ -292,11 +241,11 @@ private fun Splash() {
     ) {
         Box(
             Modifier.size(88.dp).clip(RoundedCornerShape(26.dp))
-                .background(TorboxColors.Primary),
+                .background(Color(0xFF12382B)),
             contentAlignment = Alignment.Center
         ) {
             Text(
-                "T", color = Color(0xFF032117),
+                "T", color = Color(0xFFE6F4EC),
                 style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Black
             )
         }
@@ -364,20 +313,20 @@ private fun MainTabs(
             composable(Tab.SETTINGS.route) { SettingsScreen(state, viewModel) }
         }
 
-        // Floating premium bottom navigation
+        // Five destinations, with Settings in place of Addons.
         Row(
             Modifier
                 .align(Alignment.BottomCenter)
-                .padding(horizontal = 16.dp, vertical = 14.dp)
+                .padding(horizontal = 12.dp, vertical = 10.dp)
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(50))
+                .clip(RoundedCornerShape(24.dp))
                 .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.96f))
                 .border(
                     1.dp,
                     MaterialTheme.colorScheme.outline.copy(alpha = 0.6f),
-                    RoundedCornerShape(50)
+                    RoundedCornerShape(24.dp)
                 )
-                .padding(horizontal = 8.dp, vertical = 8.dp),
+                .padding(horizontal = 6.dp, vertical = 6.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -392,6 +341,7 @@ private fun MainTabs(
                             else Color.Transparent
                         )
                         .clickable { go(tab) }
+                        .heightIn(min = 48.dp)
                         .padding(vertical = 7.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
@@ -408,13 +358,13 @@ private fun MainTabs(
                             Box(
                                 Modifier
                                     .clip(CircleShape)
-                                    .background(TorboxColors.Primary)
+                                    .background(Color(0xFF124333))
                                     .padding(horizontal = 5.dp, vertical = 1.dp),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
                                     activeCount.toString(),
-                                    color = Color(0xFF032117),
+                                    color = Color(0xFFE6F4EC),
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = androidx.compose.ui.text.font.FontWeight.Bold
                                 )

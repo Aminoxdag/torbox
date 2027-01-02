@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -85,9 +86,9 @@ fun PremiumCard(
 ) {
     val scheme = MaterialTheme.colorScheme
     var boxModifier = modifier
-        .clip(RoundedCornerShape(16.dp))
+        .clip(RoundedCornerShape(22.dp))
         .background(scheme.surface)
-        .border(1.dp, scheme.outline, RoundedCornerShape(16.dp))
+        .border(1.dp, scheme.outline.copy(alpha = 0.8f), RoundedCornerShape(22.dp))
     if (onClick != null) boxModifier = boxModifier.clickable { onClick() }
     Box(boxModifier) { content() }
 }
@@ -107,14 +108,14 @@ fun PrimaryButton(
         modifier = modifier.height(54.dp),
         shape = RoundedCornerShape(16.dp),
         colors = ButtonDefaults.buttonColors(
-            containerColor = TorboxColors.Primary,
-            contentColor = Color(0xFF032117),
-            disabledContainerColor = TorboxColors.Primary.copy(alpha = 0.35f)
+            containerColor = Color(0xFF124333),
+            contentColor = Color(0xFFE6F4EC),
+            disabledContainerColor = Color(0xFF124333).copy(alpha = 0.45f)
         )
     ) {
         if (loading) {
             CircularProgressIndicator(
-                Modifier.size(20.dp), color = Color(0xFF032117), strokeWidth = 2.5.dp
+                Modifier.size(20.dp), color = Color(0xFFE6F4EC), strokeWidth = 2.5.dp
             )
             Spacer(Modifier.width(10.dp))
         } else if (icon != null) {
@@ -177,7 +178,8 @@ fun SectionHeader(title: String, actionText: String? = null, onAction: (() -> Un
                 modifier = Modifier
                     .clip(RoundedCornerShape(10.dp))
                     .clickable { onAction() }
-                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                    .heightIn(min = 48.dp)
+                    .padding(horizontal = 8.dp, vertical = 12.dp)
             )
         }
     }
@@ -196,7 +198,8 @@ fun Chip(text: String, selected: Boolean, count: Int? = null, onClick: () -> Uni
                 RoundedCornerShape(50)
             )
             .clickable { onClick() }
-            .padding(horizontal = 15.dp, vertical = 9.dp)
+            .heightIn(min = 48.dp)
+            .padding(horizontal = 15.dp, vertical = 13.dp)
     ) {
         Text(
             if (count != null) "$text  $count" else text,
@@ -306,12 +309,12 @@ fun CoverArt(item: DownloadItem, modifier: Modifier = Modifier) {
                     .align(Alignment.BottomStart)
                     .padding(8.dp)
                     .clip(RoundedCornerShape(9.dp))
-                    .background(Color(0xFFF5B83D))
+                    .background(Color(0xE6112119))
                     .padding(horizontal = 8.dp, vertical = 3.dp)
             ) {
                 Text(
                     quality,
-                    color = Color(0xFF1A1200),
+                    color = Color(0xFFE6F4EC),
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.Bold
                 )
@@ -460,7 +463,7 @@ fun StatCard(
 }
 
 
-/** Gemini-style poster card: 2:3 cover, quality badge, title + year below. */
+/** Poster-shaped library card using locally generated art when no poster is available. */
 @Composable
 fun PosterCard(
     item: DownloadItem,
@@ -480,7 +483,7 @@ fun PosterCard(
                     Modifier
                         .align(Alignment.TopEnd)
                         .padding(6.dp)
-                        .size(30.dp)
+                        .size(48.dp)
                         .clip(CircleShape)
                         .background(Color.Black.copy(alpha = 0.45f))
                         .clickable { onFavorite() },
