@@ -30,6 +30,8 @@ import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -264,7 +266,7 @@ private fun AppRoot(
                                 onClick = { viewModel.dismissUpdate() }
                             ) {
                                 Icon(
-                                    androidx.compose.material.icons.Icons.Filled.Close,
+                                    Icons.Filled.Close,
                                     contentDescription = "Dismiss",
                                     tint = Color(0xFF032117)
                                 )
