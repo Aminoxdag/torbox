@@ -13,17 +13,30 @@ android {
         applicationId = "com.torbox.manager"
         minSdk = 26
         targetSdk = 35
-        versionCode = 10
-        versionName = "1.7.1"
+        versionCode = 11
+        versionName = "1.7.2"
         vectorDrawables { useSupportLibrary = true }
     }
 
+    // One stable signing key for every build. The default debug key is
+    // generated fresh on each CI runner, so Android refused to install a
+    // new version over the old one (signature conflict) and the in-app
+    // updater could never work.
+    signingConfigs {
+        create("stable") {
+            storeFile = file("signing/torbox-release.jks")
+            storePassword = "torbox-manager-signing"
+            keyAlias = "torbox"
+            keyPassword = "torbox-manager-signing"
+        }
+    }
     buildTypes {
         // The shipped APK is the debug-signed build, so it gets the same
         // R8 shrinking/optimisation as release: unused Material icons and
         // library code are stripped, which is the single biggest size and
         // startup win available without a rewrite.
         debug {
+            signingConfig = signingConfigs.getByName("stable")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
@@ -32,6 +45,7 @@ android {
             )
         }
         release {
+            signingConfig = signingConfigs.getByName("stable")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
