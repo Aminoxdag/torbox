@@ -5,29 +5,11 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.viewinterop.AndroidView
-import androidx.media3.common.MediaItem
-import androidx.media3.common.Player
-import androidx.media3.common.C
-import androidx.media3.exoplayer.DefaultLoadControl
-import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
-import androidx.media3.ui.AspectRatioFrameLayout
-import androidx.media3.ui.PlayerView
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
-import kotlinx.coroutines.delay
-import kotlin.random.Random
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -121,19 +103,6 @@ fun DetailScreen(
     var busy by remember { mutableStateOf(false) }
     val playerMode by viewModel.playerMode.collectAsState()
     var askFile by remember { mutableStateOf<DownloadFile?>(null) }
-    // Muted random-clip preview inside the poster. The link is requested
-    // only after opening this film, nothing is cached or saved, and the
-    // player is released when leaving the screen.
-    var previewUrl by remember(item.id) { mutableStateOf<String?>(null) }
-    LaunchedEffect(item.id) {
-        if (item.isCompleted && item.mainVideoFile != null) {
-            val sample = item.files.firstOrNull {
-                it.displayName.contains("sample", ignoreCase = true) &&
-                    it.size in 1..500_000_000
-            }
-            previewUrl = viewModel.downloadLink(item, (sample ?: item.mainVideoFile)?.id)
-        }
-    }
     var showAskPlayer by remember { mutableStateOf(false) }
 
     fun copy(text: String, label: String) {
@@ -253,26 +222,16 @@ fun DetailScreen(
                 }
             }
             Spacer(Modifier.height(8.dp))
-            // Name above, wide video-sized preview, info below.
-            Text(
-                displayTitle(item),
-                color = MaterialTheme.colorScheme.onSurface,
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Black
-            )
-            Spacer(Modifier.height(12.dp))
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(16f / 9f)
-                    .clip(RoundedCornerShape(18.dp))
-                    .background(Color.Black)
-            ) {
-                CoverArt(item, Modifier.fillMaxSize())
-                previewUrl?.let { url -> PosterPreview(url) }
-            }
-            Spacer(Modifier.height(12.dp))
-            Column {
+            Row {
+                CoverArt(item, Modifier.size(width = 126.dp, height = 178.dp))
+                Spacer(Modifier.width(18.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        displayTitle(item),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Black
+                    )
                     Spacer(Modifier.height(6.dp))
                     Text(
                         listOfNotNull(
@@ -296,6 +255,7 @@ fun DetailScreen(
                             style = MaterialTheme.typography.bodySmall
                         )
                     }
+                }
             }
             Spacer(Modifier.height(18.dp))
             PrimaryButton(
@@ -605,76 +565,3 @@ private fun DetailRow(label: String, value: String) {
 }
 
 
-@Composable
-private fun PosterPreview(url: String) {
-    val context = LocalContext.current
-    var ready by remember(url) { mutableStateOf(false) }
-    val player = remember(url) {
-        ExoPlayer.Builder(context)
-            .setLoadControl(
-                DefaultLoadControl.Builder()
-                    .setBufferDurationsMs(1_500, 4_000, 500, 1_000)
-                    .setPrioritizeTimeOverSizeThresholds(true)
-                    .build()
-            )
-            .setTrackSelector(
-                DefaultTrackSelector(context).apply {
-                    setParameters(
-                        buildUponParameters()
-                            .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, true)
-                            .setMaxVideoSize(854, 480)
-                    )
-                }
-            )
-            .build().apply {
-            volume = 0f
-            repeatMode = Player.REPEAT_MODE_OFF
-            setMediaItem(MediaItem.fromUri(url))
-            prepare()
-            playWhenReady = true
-            val exo = this
-            addListener(object : Player.Listener {
-                override fun onPlaybackStateChanged(state: Int) {
-                    if (state == Player.STATE_READY && !ready) {
-                        ready = true
-                        val duration = exo.duration
-                        if (duration > 20_000) {
-                            exo.seekTo(Random.nextLong(duration / 20, duration * 9 / 10))
-                        }
-                    }
-                }
-            })
-        }
-    }
-    // A fresh random 10-second clip every 10 seconds.
-    LaunchedEffect(player) {
-        while (true) {
-            delay(10_000)
-            if (!ready) continue
-            val duration = player.duration
-            if (duration > 20_000) {
-                player.seekTo(Random.nextLong(duration / 20, duration * 9 / 10))
-            } else if (duration > 0) {
-                player.seekTo(0)
-            }
-        }
-    }
-    DisposableEffect(player) {
-        onDispose {
-            player.stop()
-            player.release()
-        }
-    }
-    if (ready) {
-        AndroidView(
-            factory = { ctx ->
-                PlayerView(ctx).apply {
-                    useController = false
-                    resizeMode = AspectRatioFrameLayout.RESIZE_MODE_ZOOM
-                    this.player = player
-                }
-            },
-            modifier = Modifier.fillMaxSize()
-        )
-    }
-}
