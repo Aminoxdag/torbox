@@ -22,7 +22,10 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import android.content.Context
 import android.media.AudioManager
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.AbsoluteAlignment
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -153,7 +156,7 @@ fun PlayerScreen(
             )
             .setEnableDecoderFallback(true)
         val httpFactory = androidx.media3.datasource.DefaultHttpDataSource.Factory()
-            .setUserAgent("TorboxManager/1.7.3 (Android)")
+            .setUserAgent("TorboxManager/1.7.4 (Android)")
             .setAllowCrossProtocolRedirects(true)
             .setConnectTimeoutMs(20_000)
             .setReadTimeoutMs(30_000)
@@ -406,9 +409,10 @@ fun PlayerScreen(
             Box(
                 Modifier
                     .align(
-                        if (levelIsVolume) Alignment.CenterEnd else Alignment.CenterStart
+                        if (levelIsVolume) AbsoluteAlignment.CenterRight
+                        else AbsoluteAlignment.CenterLeft
                     )
-                    .padding(horizontal = 28.dp)
+                    .padding(horizontal = 14.dp)
                     .width(44.dp)
                     .height(220.dp)
                     .clip(RoundedCornerShape(50))
@@ -438,20 +442,34 @@ fun PlayerScreen(
             }
         }
 
-        // Horizontal scrub: target time in the center while dragging.
+        // Horizontal scrub: small time label just above the bottom bar,
+        // moving smoothly with the bar position as the user drags.
         scrubTargetMs?.let { target ->
-            Box(
+            BoxWithConstraints(
                 Modifier
-                    .align(Alignment.Center)
-                    .clip(RoundedCornerShape(18.dp))
-                    .background(Color.Black.copy(alpha = 0.55f))
-                    .padding(horizontal = 22.dp, vertical = 12.dp)
+                    .align(Alignment.BottomStart)
+                    .fillMaxWidth()
+                    .padding(bottom = 92.dp)
             ) {
-                Text(
-                    "${formatTime(target)} / ${formatTime(durationMs)}",
-                    color = Color.White,
-                    style = MaterialTheme.typography.headlineSmall
-                )
+                val fraction = if (durationMs > 0)
+                    target.toFloat() / durationMs else 0f
+                val labelWidth = 92.dp
+                val x = (maxWidth - labelWidth - 32.dp) * fraction + 16.dp
+                Box(
+                    Modifier
+                        .offset(x = x)
+                        .width(labelWidth)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color.Black.copy(alpha = 0.6f))
+                        .padding(vertical = 6.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        formatTime(target),
+                        color = Color.White,
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                }
             }
         }
 
