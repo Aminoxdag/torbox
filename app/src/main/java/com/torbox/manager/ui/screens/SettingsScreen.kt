@@ -317,63 +317,17 @@ fun SettingsScreen(state: UiState, viewModel: AppViewModel) {
                 }
             }
         }
-        item { SectionHeader(if (arabic) "التحديثات" else "Updates") }
-        item {
-            val updateInfo by viewModel.updateInfo.collectAsState()
-            val updateProgress by viewModel.updateProgress.collectAsState()
-            val checkingUpdate by viewModel.checkingUpdate.collectAsState()
-            PremiumCard(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(20.dp)) {
-                    Text(
-                        if (updateInfo != null)
-                            (if (arabic) "تحديث متوفر: " else "Update available: ") +
-                                updateInfo!!.version
-                        else if (arabic) "التطبيق يفحص التحديثات تلقائيًا عند الفتح"
-                        else "The app checks for updates automatically on launch",
-                        style = MaterialTheme.typography.bodyLarge
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        if (arabic)
-                            "عند صدور نسخة جديدة يظهر شريط تحديث داخل التطبيق، تضغطه فينزّل ويُثبّت فوق نسختك دون فقدان مفتاحك أو بياناتك."
-                        else
-                            "When a new version is released, an update banner appears in the app; tap it to download and install over your version, keeping your key and data.",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                    Spacer(Modifier.height(14.dp))
-                    if (updateInfo != null) {
-                        PrimaryButton(
-                            if (updateProgress != null)
-                                (if (arabic) "جارٍ التنزيل… " else "Downloading… ") +
-                                    "${updateProgress}%"
-                            else if (arabic) "تنزيل وتثبيت التحديث"
-                            else "Download & install update",
-                            onClick = { viewModel.downloadAndInstallUpdate() },
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    } else {
-                        GhostButton(
-                            if (checkingUpdate)
-                                if (arabic) "جارٍ الفحص…" else "Checking…"
-                            else if (arabic) "فحص التحديثات الآن" else "Check for updates",
-                            onClick = { viewModel.checkForUpdate(manual = true) },
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
-                }
-            }
-        }
         item { SectionHeader(strings.about) }
         item {
             PremiumCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(20.dp)) {
-                    Text("Torbox Manager 1.8.3", style = MaterialTheme.typography.titleMedium)
+                    Text("TorBox Preview 2.0.2", style = MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.height(6.dp))
                     Text(
                         "Native Android app (Kotlin + Jetpack Compose) using the official " +
                             "TorBox API at api.torbox.app. TorBox has no pause operation and no " +
-                            "poster/watchlist API, so favorites, categories and cover art are local. " +
+                            "poster/watchlist API; favorites and categories are local, and missing " +
+                            "poster images use a neutral icon rather than generated artwork. " +
                             "Download links from TorBox expire after a few hours.",
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodyMedium

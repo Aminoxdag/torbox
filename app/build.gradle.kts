@@ -13,8 +13,8 @@ android {
         applicationId = "com.torbox.manager.preview"
         minSdk = 26
         targetSdk = 35
-        versionCode = 3
-        versionName = "1.9.2-preview"
+        versionCode = 6
+        versionName = "2.0.3-preview"
         vectorDrawables { useSupportLibrary = true }
     }
 
@@ -31,10 +31,6 @@ android {
         }
     }
     buildTypes {
-        // The shipped APK is the debug-signed build, so it gets the same
-        // R8 shrinking/optimisation as release: unused Material icons and
-        // library code are stripped, which is the single biggest size and
-        // startup win available without a rewrite.
         debug {
             signingConfig = signingConfigs.getByName("stable")
             isMinifyEnabled = true
@@ -88,5 +84,6 @@ dependencies {
     implementation("androidx.media3:media3-exoplayer:1.5.1")
     implementation("androidx.media3:media3-exoplayer-hls:1.5.1")
     implementation("androidx.media3:media3-ui:1.5.1")
+    testImplementation("junit:junit:4.13.2")
     debugImplementation("androidx.compose.ui:ui-tooling")
 }

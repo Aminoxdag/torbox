@@ -247,19 +247,19 @@ private fun AddDownloadPill(arabic: Boolean, onClick: () -> Unit) {
     Box(
         Modifier
             .clip(RoundedCornerShape(50))
-            .background(TorboxColors.Primary)
+            .background(Color(0xFF124333))
             .clickable { onClick() }
-            .padding(horizontal = 16.dp, vertical = 11.dp)
+            .padding(horizontal = 16.dp, vertical = 13.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(
                 Icons.Filled.Add, contentDescription = null,
-                tint = Color(0xFF032117),
+                tint = Color(0xFFE6F4EC),
                 modifier = Modifier.padding(end = 6.dp)
             )
             Text(
                 if (arabic) "إضافة تحميل" else "Add download",
-                color = Color(0xFF032117),
+                color = Color(0xFFE6F4EC),
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.Bold
             )

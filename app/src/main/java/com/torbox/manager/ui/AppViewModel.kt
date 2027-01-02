@@ -5,8 +5,6 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.torbox.manager.data.ApiResult
 import com.torbox.manager.data.SupabaseVault
-import com.torbox.manager.data.UpdateChecker
-import com.torbox.manager.data.UpdateInfo
 import com.torbox.manager.data.api.DownloadItem
 import com.torbox.manager.data.api.QueuedItem
 import com.torbox.manager.data.api.TorboxNotification
@@ -78,52 +76,7 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
 
     private var autoRefreshJob: Job? = null
 
-    private val _updateInfo = MutableStateFlow<UpdateInfo?>(null)
-    val updateInfo: StateFlow<UpdateInfo?> = _updateInfo.asStateFlow()
-    private val _updateProgress = MutableStateFlow<Int?>(null)
-    val updateProgress: StateFlow<Int?> = _updateProgress.asStateFlow()
-    private val _checkingUpdate = MutableStateFlow(false)
-    val checkingUpdate: StateFlow<Boolean> = _checkingUpdate.asStateFlow()
-
-    fun checkForUpdate(manual: Boolean = false) {
-        if (_checkingUpdate.value) return
-        _checkingUpdate.value = true
-        viewModelScope.launch {
-            val info = UpdateChecker.check(container.context)
-            _checkingUpdate.value = false
-            _updateInfo.value = info
-            if (manual && info == null) {
-                showMessage("أنت على أحدث نسخة ✓")
-            }
-        }
-    }
-
-    fun dismissUpdate() {
-        _updateInfo.value = null
-    }
-
-    fun downloadAndInstallUpdate() {
-        val info = _updateInfo.value ?: return
-        if (!UpdateChecker.canInstall(container.context)) {
-            showMessage("فعّل السماح بتثبيت التطبيقات من Torbox Manager ثم اضغط تحديث مرة ثانية")
-            UpdateChecker.requestInstallPermission(container.context)
-            return
-        }
-        if (_updateProgress.value != null) return
-        _updateProgress.value = 0
-        viewModelScope.launch {
-            val apk = UpdateChecker.download(container.context, info) { progress ->
-                _updateProgress.value = progress
-            }
-            _updateProgress.value = null
-            if (apk != null) {
-                runCatching { UpdateChecker.install(container.context, apk) }
-                    .onFailure { showMessage("تعذّر فتح المثبّت") }
-            } else {
-                showMessage("تعذّر تنزيل التحديث، تحقق من الاتصال")
-            }
-        }
-    }
+    // Updates are distributed separately for this preview build.
 
     init {
         // Preview build: in-app updater disabled.

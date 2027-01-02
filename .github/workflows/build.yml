@@ -1,8 +1,8 @@
-name: Build Torbox Manager APK
+name: Build TorBox Preview APK
 
 on:
   push:
-    branches: [main, android-app, preview]
+    branches: [preview]
   workflow_dispatch:
 
 permissions:
@@ -26,39 +26,29 @@ jobs:
           java-version: "17"
           cache: gradle
 
-      - name: Build debug APK
+      - name: Run unit tests and build preview APK
         run: |
           chmod +x ./gradlew
-          ./gradlew --no-daemon :app:assembleDebug
+          ./gradlew --no-daemon :app:testDebugUnitTest :app:assembleDebug
 
       - name: Prepare APK
         run: |
           mkdir -p dist
-          cp app/build/outputs/apk/debug/app-debug.apk dist/TorboxPreview-1.9.2.apk
+          cp app/build/outputs/apk/debug/app-debug.apk dist/TorboxPreview-2.0.3.apk
           ls -lh dist/
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: TorboxManager-debug-apk
-          path: dist/TorboxPreview-1.9.2.apk
+          name: TorboxPreview-2.0.3
+          path: dist/TorboxPreview-2.0.3.apk
           if-no-files-found: error
 
-      - name: Publish GitHub Release
+      - name: Publish prerelease
         if: github.ref == 'refs/heads/preview'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: preview-1.9.2-build.${{ github.run_number }}
-          name: Torbox Preview 1.9.2 (build ${{ github.run_number }})
-          body: |
-            Native Android app for managing a TorBox account.
-
-            - Kotlin + Jetpack Compose + Material 3
-            - Real TorBox API integration (api.torbox.app)
-            - API key encrypted with Android Keystore on device
-            - Debug-signed APK, installable directly on Android 8.0+
-
-            Download `TorboxPreview-1.9.2.apk` below and install it, then paste your TorBox API key from torbox.app → Settings.
-          files: dist/TorboxPreview-1.9.2.apk
+          tag_name: preview-2.0.3-build.${{ github.run_number }}
+          name: Torbox Preview 2.0.3 (build ${{ github.run_number }})
           prerelease: true
-          fail_on_unmatched_files: true
+          files: dist/TorboxPreview-2.0.3.apk
