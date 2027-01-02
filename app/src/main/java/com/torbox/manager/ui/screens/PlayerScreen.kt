@@ -16,7 +16,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
-import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material.icons.filled.BrightnessHigh
 import androidx.compose.foundation.layout.fillMaxHeight
 import android.content.Context
@@ -426,7 +426,7 @@ fun PlayerScreen(
                         )
                 )
                 Icon(
-                    if (levelIsVolume) Icons.AutoMirrored.Filled.VolumeUp
+                    if (levelIsVolume) Icons.Filled.VolumeUp
                     else Icons.Filled.BrightnessHigh,
                     contentDescription = null,
                     tint = Color.White,
