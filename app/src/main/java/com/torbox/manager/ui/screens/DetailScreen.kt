@@ -13,7 +13,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
+import androidx.media3.common.C
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import androidx.compose.runtime.DisposableEffect
@@ -123,7 +126,11 @@ fun DetailScreen(
     var previewUrl by remember(item.id) { mutableStateOf<String?>(null) }
     LaunchedEffect(item.id) {
         if (item.isCompleted && item.mainVideoFile != null) {
-            previewUrl = viewModel.downloadLink(item, item.mainVideoFile?.id)
+            val sample = item.files.firstOrNull {
+                it.displayName.contains("sample", ignoreCase = true) &&
+                    it.size in 1..500_000_000
+            }
+            previewUrl = viewModel.downloadLink(item, (sample ?: item.mainVideoFile)?.id)
         }
     }
     var showAskPlayer by remember { mutableStateOf(false) }
@@ -601,7 +608,23 @@ private fun PosterPreview(url: String) {
     val context = LocalContext.current
     var ready by remember(url) { mutableStateOf(false) }
     val player = remember(url) {
-        ExoPlayer.Builder(context).build().apply {
+        ExoPlayer.Builder(context)
+            .setLoadControl(
+                DefaultLoadControl.Builder()
+                    .setBufferDurationsMs(1_500, 4_000, 500, 1_000)
+                    .setPrioritizeTimeOverSizeThresholds(true)
+                    .build()
+            )
+            .setTrackSelector(
+                DefaultTrackSelector(context).apply {
+                    setParameters(
+                        buildUponParameters()
+                            .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, true)
+                            .setMaxVideoSize(854, 480)
+                    )
+                }
+            )
+            .build().apply {
             volume = 0f
             repeatMode = Player.REPEAT_MODE_OFF
             setMediaItem(MediaItem.fromUri(url))
@@ -625,6 +648,7 @@ private fun PosterPreview(url: String) {
     LaunchedEffect(player) {
         while (true) {
             delay(10_000)
+            if (!ready) continue
             val duration = player.duration
             if (duration > 20_000) {
                 player.seekTo(Random.nextLong(duration / 20, duration * 9 / 10))
